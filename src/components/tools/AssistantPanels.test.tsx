@@ -8,6 +8,7 @@ import {
 } from "../../store/extensions";
 import { useNoteStore } from "../../store/notes";
 import { usePinnedPanelStore } from "../../store/pinned-panel";
+import { helmRightDock } from "../../store/right-dock";
 import { useToolsStore } from "../../store/tools";
 import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
@@ -28,6 +29,9 @@ const fetchSpy = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  for (const group of Object.values(helmRightDock.getState().groups)) {
+    for (const tab of group.tabs) helmRightDock.closeTab(tab.id);
+  }
   localStorage.clear();
   vi.stubGlobal("fetch", fetchSpy);
   useExtensionsStore.setState({
@@ -66,7 +70,7 @@ function expectNoModelCall() {
 
 it("says no tools are enabled when every tool is off", () => {
   render(<RightPanel />);
-  expect(screen.getByText("No tools enabled")).toBeInTheDocument();
+  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
   expect(screen.queryByRole("tabpanel")).not.toBeInTheDocument();
 });
 
@@ -219,5 +223,5 @@ it("opens a tool's settings or hides it from the header menu", () => {
   fireEvent.click(screen.getByRole("menuitem", { name: "Hide from toolbar" }));
   expect(useExtensionsStore.getState().enabled).toEqual([]);
   expect(screen.queryByRole("tab", { name: "Claude Assistant" })).not.toBeInTheDocument();
-  expect(screen.getByText("No tools enabled")).toBeInTheDocument();
+  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
 });

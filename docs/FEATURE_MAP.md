@@ -254,15 +254,17 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 - **Panels** — `AppShell.tsx`, `store/layout.ts`; Voltron UI `AppFrame`, `SidePanel`, `PanelSeparator`, `IconRail`
   - Closed left panel collapses to the shared 52 px icon rail.
   - The note list is a resizable column at the start of the main area, only in Notes; it stays when the left panel closes.
-  - Widths clamp (nav 180–360, list 200–480, right 240–600). Side panels persist in `helm.panels`, the list width in `helm.noteListWidth`; both carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
+  - Widths have minimums (nav 180, list 200–480, right 240) and no fixed maximum for the side panels: a side panel grows until the main area would drop below 320 px. Side panels persist in `helm.panels`, the list width in `helm.noteListWidth`; both carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
   - Below 900 px window width both side panels hide; they return at their saved widths.
   - The right panel stays mounted while closed or hidden, so pinned notes and tools keep their state.
 - **Main pane** — `AppShell.tsx`, `store/layout.ts` (`helmPanes`, saved in `helm.panes`); Voltron UI `PaneWorkspace`, `Pane`
   - The main area is a single pane titled after the view (Notes, Dashboard, Eisenhower, Kanban, Link); in Notes its context is the selected note's title.
   - Pane actions (split, expand, close, move) are all disabled until Helm content supports several panes; the view and editor stay mounted across view changes.
-- **Right panel** — `RightPanel.tsx`, `src/store/pinned-panel.ts`
-  - Pinned notes are tabs on the left (max 12, oldest dropped, persisted); enabled tools on the right; wrench opens Settings → Tools.
-  - Left/Right arrows move between tabs; empty shows **No tools enabled**.
+- **Right panel** — `RightPanel.tsx`, `src/store/right-dock.ts`, `src/store/pinned-panel.ts`; Voltron UI `Dock`
+  - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools (disabled ones greyed with "Turn on in Settings → Tools"); Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
+  - Pinned notes are Note tabs (max 12, oldest dropped, persisted in `helm-pinned-panel`, still the source of truth). Pinning opens or focuses the note's tab; closing a Note tab (× "Unpin …") unpins it.
+  - Enabling a tool opens its tab (first enabled tool shows first); disabling closes it. Tools are managed in Settings → Tools (no wrench in the panel).
+  - Left/Right arrows move between tabs; an empty dock shows **Open a tool with +**. Tab content stays mounted while hidden or moved.
 
 ## 6. Note creation and templates
 

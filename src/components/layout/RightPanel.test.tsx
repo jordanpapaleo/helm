@@ -5,6 +5,7 @@ import { useExtensionsStore, validateExtensionPreferences } from "../../store/ex
 import { useGitSyncStore } from "../../store/git-sync";
 import { useNoteStore } from "../../store/notes";
 import { pinNoteToSide, usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
+import { helmRightDock } from "../../store/right-dock";
 import { useToolsStore } from "../../store/tools";
 import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
@@ -46,6 +47,9 @@ const draft = makeNote("draft", "Draft", "Working draft.");
 
 beforeEach(() => {
   localStorage.clear();
+  for (const group of Object.values(helmRightDock.getState().groups)) {
+    for (const tab of group.tabs) helmRightDock.closeTab(tab.id);
+  }
   usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
   useNoteStore.setState({ notes: [todo, reference, draft], selectedNoteId: "draft" });
   useToolsStore.setState({ writerEnabled: false, settingsSection: "typography" });
@@ -54,10 +58,11 @@ beforeEach(() => {
   useUIStore.setState({ activeView: "notes", selectedGrouping: { type: "all", id: null } });
 });
 
-it("shows only the wrench in the header when nothing is pinned or enabled", () => {
+it("shows the empty dock with no wrench or Manage tools when nothing is pinned or enabled", () => {
   render(<RightPanel />);
-  expect(screen.getByText("No tools enabled")).toBeInTheDocument();
-  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
+  expect(screen.queryAllByRole("tab")).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Manage tools" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Pin to side" })).not.toBeInTheDocument();
 });
 
@@ -135,8 +140,8 @@ it("moves between tabs from the keyboard and unpins back to the tool host", asyn
   expect(screen.queryByRole("tab", { name: "Reference" })).not.toBeInTheDocument();
   expect(screen.getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
   fireEvent.click(screen.getByRole("button", { name: "Unpin Todo" }));
-  expect(screen.getByText("No tools enabled")).toBeInTheDocument();
-  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
+  expect(screen.queryAllByRole("tab")).toHaveLength(0);
 });
 
 it("shows a preserved sync draft instead of the externally loaded note", async () => {
@@ -168,11 +173,10 @@ it("shows a preserved sync draft instead of the externally loaded note", async (
   );
 });
 
+/** Tab names in strip order. */
 function toolbarLabels() {
-  const toolbar = screen.getByRole("tablist", { name: "Right panel" }).parentElement as HTMLElement;
-  return [...toolbar.querySelectorAll<HTMLElement>('[role="tab"], button')]
-    .map((element) => element.getAttribute("aria-label") ?? element.textContent)
-    .filter((label) => !label?.startsWith("Unpin "));
+  const header = screen.getByRole("tablist", { name: "Tabs" }).parentElement as HTMLElement;
+  return [...header.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => tab.textContent);
 }
 
 it("shows an enabled tool's icon and hides it again when disabled", () => {
@@ -185,11 +189,11 @@ it("shows an enabled tool's icon and hides it again when disabled", () => {
     "true",
   );
   expect(screen.getByRole("heading", { name: "OpenAI Assistant" })).toBeInTheDocument();
-  expect(screen.queryByText("No tools enabled")).not.toBeInTheDocument();
+  expect(screen.queryByText("Open a tool with +")).not.toBeInTheDocument();
 
   act(() => useExtensionsStore.getState().setEnabled("openai-assistant", false));
   expect(screen.queryByRole("tab", { name: "OpenAI Assistant" })).not.toBeInTheDocument();
-  expect(screen.getByText("No tools enabled")).toBeInTheDocument();
+  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
 });
 
 it("keeps a tool's settings when it is disabled and enabled again", () => {
@@ -204,13 +208,14 @@ it("keeps a tool's settings when it is disabled and enabled again", () => {
   });
 });
 
-it("keeps note tabs on the left and tool icons on the right before the wrench, without a pin button", async () => {
+it("lists note tabs then tool tabs, with no wrench or pin button", async () => {
   useExtensionsStore.getState().setEnabled("claude-assistant", true);
   useExtensionsStore.getState().setEnabled("openai-assistant", true);
   usePinnedPanelStore.setState({ noteIds: ["todo"], activeId: "todo" });
   render(<RightPanel />);
   await screen.findByRole("article", { name: "Pinned note Todo" });
-  expect(toolbarLabels()).toEqual(["Todo", "OpenAI Assistant", "Claude Assistant", "Manage tools"]);
+  expect(toolbarLabels()).toEqual(["Todo", "OpenAI Assistant", "Claude Assistant"]);
+  expect(screen.queryByRole("button", { name: "Manage tools" })).not.toBeInTheDocument();
 });
 
 it("shows one tool panel at a time and keeps pinned notes beside the tools", async () => {
@@ -236,14 +241,4 @@ it("shows one tool panel at a time and keeps pinned notes beside the tools", asy
   fireEvent.click(screen.getByRole("tab", { name: "Todo" }));
   expect(screen.getByRole("article", { name: "Pinned note Todo" })).toHaveTextContent("Buy milk");
   expect(useNoteStore.getState().selectedNoteId).toBe("draft");
-});
-
-it("opens Tools settings from the wrench", () => {
-  useUIStore.setState({ settingsOpen: false });
-  render(<RightPanel />);
-  const [wrench, emptyStateButton] = screen.getAllByRole("button", { name: "Manage tools" });
-  expect(emptyStateButton).toHaveTextContent("Manage tools");
-  fireEvent.click(wrench);
-  expect(useUIStore.getState().settingsOpen).toBe(true);
-  expect(useToolsStore.getState().settingsSection).toBe("tools");
 });

@@ -9,8 +9,8 @@ import {
 } from "@jordanpapaleo/voltron-ui";
 import { create } from "zustand";
 
-export const NAV_BOUNDS: Bounds = { min: 180, max: 360, initial: 220 };
-export const RIGHT_BOUNDS: Bounds = { min: 240, max: 600, initial: 320 };
+export const NAV_BOUNDS: Bounds = { min: 180, max: Number.POSITIVE_INFINITY, initial: 220 };
+export const RIGHT_BOUNDS: Bounds = { min: 240, max: Number.POSITIVE_INFINITY, initial: 320 };
 export const NOTE_LIST_BOUNDS: Bounds = { min: 200, max: 480, initial: 260 };
 
 const NOTE_LIST_KEY = "helm.noteListWidth";

@@ -1,5 +1,7 @@
+import { findTab } from "@jordanpapaleo/voltron-ui";
 import { create } from "zustand";
 import { helmLayout } from "./layout";
+import { helmRightDock, NOTE_TOOL, noteTabId } from "./right-dock";
 
 const KEY = "helm-pinned-panel";
 /** Enough tabs to keep a few references open; older pins drop off the front. */
@@ -83,9 +85,61 @@ export function showRightPanel() {
 
 export function pinNoteToSide(id: string) {
   usePinnedPanelStore.getState().pin(id);
-  if (usePinnedPanelStore.getState().noteIds.includes(id)) showRightPanel();
+  if (!usePinnedPanelStore.getState().noteIds.includes(id)) return;
+  // Bring its tab forward even when the note was already pinned.
+  helmRightDock.activateTab(noteTabId(id));
+  showRightPanel();
 }
 
 export function unpinNoteFromSide(id: string) {
   usePinnedPanelStore.getState().unpin(id);
 }
+
+// ── Pins ⇄ right-panel Note tabs ─────────────────────────────────────────────
+// The pin store is the source of truth for pins (cap, order, Pin to side).
+
+const noteTabIds = () =>
+  Object.values(helmRightDock.getState().groups)
+    .flatMap((g) => g.tabs)
+    .filter((t) => t.tool === NOTE_TOOL)
+    .map((t) => t.id);
+
+let lastActivePin: string | null = null;
+
+/** Pins → tabs: open a tab for each pin, close tabs of unpinned notes, focus a newly active pin. */
+function syncFromPins() {
+  const { noteIds, activeId } = usePinnedPanelStore.getState();
+  const wanted = new Set(noteIds.map(noteTabId));
+  for (const id of noteTabIds()) if (!wanted.has(id)) helmRightDock.closeTab(id);
+  for (const noteId of noteIds) {
+    if (!findTab(helmRightDock.getState(), (t) => t.id === noteTabId(noteId))) {
+      helmRightDock.openTab({ id: noteTabId(noteId), tool: NOTE_TOOL, data: { noteId } });
+    }
+  }
+  if (activeId !== lastActivePin && noteIds.includes(activeId)) {
+    helmRightDock.activateTab(noteTabId(activeId));
+  }
+  lastActivePin = activeId;
+}
+
+/** Tabs → pins: closing a Note tab unpins its note. */
+function syncToPins() {
+  const open = new Set(noteTabIds());
+  const { noteIds, unpin } = usePinnedPanelStore.getState();
+  for (const noteId of noteIds) if (!open.has(noteTabId(noteId))) unpin(noteId);
+}
+
+let syncing = false;
+const guarded = (fn: () => void) => () => {
+  if (syncing) return;
+  syncing = true;
+  try {
+    fn();
+  } finally {
+    syncing = false;
+  }
+};
+
+usePinnedPanelStore.subscribe(guarded(syncFromPins));
+helmRightDock.subscribe(guarded(syncToPins));
+guarded(syncFromPins)();

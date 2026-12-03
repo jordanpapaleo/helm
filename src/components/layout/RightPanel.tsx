@@ -1,180 +1,89 @@
 import { Icon } from "@iconify/react";
-import type { KeyboardEvent } from "react";
+import { Dock, type DockTool } from "@jordanpapaleo/voltron-ui";
+import { useEffect, useRef } from "react";
 import { useNoteStore } from "../../store/notes";
-import { unpinNoteFromSide, usePinnedPanelStore } from "../../store/pinned-panel";
-import { useToolsStore } from "../../store/tools";
-import { useUIStore } from "../../store/ui";
-import type { Note } from "../../types/note";
+import { helmRightDock, NOTE_TOOL, noteIdOf } from "../../store/right-dock";
 import { ExtensionPanelHeader } from "../tools/ExtensionPanelHeader";
-import { type ToolExtension, useExtensions } from "../tools/extensions";
+import { useExtensions } from "../tools/extensions";
 import { PinnedNoteView } from "./PinnedNoteView";
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-primary)]";
-
-function onTabsKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
-  if (index < 0) return;
-  event.preventDefault();
-  const direction = event.key === "ArrowRight" ? 1 : -1;
-  const next = tabs[(index + direction + tabs.length) % tabs.length];
-  next.focus();
-  next.click();
-}
-
-function openToolsSettings() {
-  useToolsStore.getState().showToolsSettings();
-  useUIStore.getState().setSettingsOpen(true);
-}
-
-function ToolTab({ tool, selected }: { tool: ToolExtension; selected: boolean }) {
-  const select = usePinnedPanelStore((state) => state.select);
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`right-tab-${tool.id}`}
-      aria-selected={selected}
-      aria-controls={`right-panel-${tool.id}`}
-      aria-label={tool.name}
-      title={tool.name}
-      tabIndex={selected ? 0 : -1}
-      className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center border-b-2 ${FOCUS_RING} ${
-        selected
-          ? "border-[var(--color-primary)] bg-base-200 text-[var(--color-text)]"
-          : "border-transparent text-[var(--color-text)] opacity-70 hover:opacity-100"
-      }`}
-      onClick={() => select(tool.id)}
-    >
-      <Icon icon={tool.icon} className="h-4 w-4" aria-hidden="true" />
-    </button>
-  );
-}
-
-function NoteTab({ note, selected }: { note: Note; selected: boolean }) {
-  const title = note.frontmatter.title || "Untitled";
-  const select = usePinnedPanelStore((state) => state.select);
-  return (
-    <div
-      className={`flex shrink-0 items-center border-b-2 ${
-        selected ? "border-[var(--color-primary)] bg-base-200" : "border-transparent"
-      }`}
-    >
-      <button
-        type="button"
-        role="tab"
-        id={`pinned-tab-${note.id}`}
-        aria-selected={selected}
-        aria-controls={`pinned-panel-${note.id}`}
-        tabIndex={selected ? 0 : -1}
-        title={title}
-        className={`max-w-40 truncate px-2 py-1 text-left text-sm ${FOCUS_RING} ${
-          selected
-            ? "font-medium text-[var(--color-text)]"
-            : "text-[var(--color-text)] opacity-70 hover:opacity-100"
-        }`}
-        onClick={() => select(note.id)}
-      >
-        {title}
-      </button>
-      <button
-        type="button"
-        className={`mr-1 rounded px-1 text-[var(--color-text)] opacity-60 hover:opacity-100 ${FOCUS_RING}`}
-        aria-label={`Unpin ${title}`}
-        title={`Unpin ${title}`}
-        onClick={() => unpinNoteFromSide(note.id)}
-      >
-        <Icon icon="uil:times" className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </div>
-  );
+/** Opens enabled tools that have no tab yet; closes tabs of disabled tools. */
+function useToolTabs(enabledIds: string[]) {
+  const seen = useRef<Set<string> | null>(null);
+  const key = enabledIds.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the enabled list
+  useEffect(() => {
+    const enabled = new Set(enabledIds);
+    const state = helmRightDock.getState();
+    const tabs = Object.values(state.groups).flatMap((g) => g.tabs);
+    for (const tab of tabs) {
+      if (tab.tool !== NOTE_TOOL && !enabled.has(tab.tool)) helmRightDock.closeTab(tab.id);
+    }
+    const first = seen.current === null;
+    const keep = helmRightDock.getState();
+    const active = keep.groups[keep.layout.activeId]?.activeTabId ?? null;
+    let firstOpened: string | null = null;
+    for (const id of enabledIds) {
+      if (!tabs.some((t) => t.tool === id)) {
+        const opened = helmRightDock.openTool({ id });
+        firstOpened ??= opened;
+      }
+    }
+    // On first mount, keep what was showing (or the first tool, as before);
+    // later, a newly enabled tool comes forward.
+    const show = first ? (active ?? firstOpened) : null;
+    if (show) helmRightDock.activateTab(show);
+    seen.current = enabled;
+  }, [key]);
 }
 
 /**
- * Right panel. Pinned notes are tabs on the left; enabled tools are icon tabs
- * on the right, before the wrench. One tab is visible at a time.
+ * Right panel: a Voltron Dock. Pinned notes are Note tabs (closing one
+ * unpins it); enabled tools are tool tabs.
  */
 export function RightPanel() {
-  const noteIds = usePinnedPanelStore((state) => state.noteIds);
-  const activeId = usePinnedPanelStore((state) => state.activeId);
   const notes = useNoteStore((state) => state.notes);
-  const tools = useExtensions().filter((tool) => tool.enabled);
-  const pinned = noteIds
-    .map((id) => notes.find((note) => note.id === id))
-    .filter((note): note is Note => Boolean(note));
-
-  const selectedTool = tools.find((tool) => tool.id === activeId);
-  const selectedNote = selectedTool ? undefined : pinned.find((note) => note.id === activeId);
-  const activeTool = selectedTool ?? (selectedNote ? undefined : tools[0]);
-  const activeNote = selectedNote ?? (activeTool ? undefined : pinned[0]);
-  const hasTabs = tools.length > 0 || pinned.length > 0;
-  const Panel = activeTool?.panel;
-
+  const extensions = useExtensions();
+  const enabled = extensions.filter((tool) => tool.enabled);
+  useToolTabs(enabled.map((tool) => tool.id));
+  const tools: DockTool[] = extensions.map((tool) => ({
+    id: tool.id,
+    label: tool.name,
+    icon: <Icon icon={tool.icon} className="h-4 w-4" aria-hidden="true" />,
+    disabled: tool.enabled ? undefined : "Turn on in Settings → Tools",
+  }));
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-base-300 px-1">
-        {hasTabs ? (
-          <div
-            role="tablist"
-            aria-label="Right panel"
-            aria-orientation="horizontal"
-            className="flex min-w-0 flex-1 items-center gap-1"
-            onKeyDown={onTabsKeyDown}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-              {pinned.map((note) => (
-                <NoteTab key={note.id} note={note} selected={note.id === activeNote?.id} />
-              ))}
-            </div>
-            {tools.map((tool) => (
-              <ToolTab key={tool.id} tool={tool} selected={tool.id === activeTool?.id} />
-            ))}
-          </div>
-        ) : (
-          <span className="flex-1" />
-        )}
-        <button
-          type="button"
-          className="vt-icon-button"
-          aria-label="Manage tools"
-          title="Manage tools"
-          onClick={openToolsSettings}
-        >
-          <Icon icon="uil:wrench" className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-      {activeTool && Panel ? (
-        <div
-          role="tabpanel"
-          id={`right-panel-${activeTool.id}`}
-          aria-labelledby={`right-tab-${activeTool.id}`}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <ExtensionPanelHeader extension={activeTool} />
-          <div className="min-h-0 flex-1">
-            <Panel extension={activeTool} />
-          </div>
-        </div>
-      ) : activeNote ? (
-        <div
-          role="tabpanel"
-          id={`pinned-panel-${activeNote.id}`}
-          aria-labelledby={`pinned-tab-${activeNote.id}`}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <PinnedNoteView noteId={activeNote.id} />
-        </div>
-      ) : (
-        <div className="p-4 text-sm">
-          <p className="font-medium">No tools enabled</p>
-          <p className="mt-1 opacity-60">Turn on a tool in Settings → Tools to use it here.</p>
-          <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={openToolsSettings}>
-            Manage tools
-          </button>
-        </div>
-      )}
+    <div className="flex h-full min-h-0 min-w-0 flex-col p-1">
+      <Dock dock={helmRightDock} tools={tools}>
+        {(tab) => {
+          if (tab.tool === NOTE_TOOL) {
+            const noteId = noteIdOf(tab.data) ?? "";
+            const title = notes.find((n) => n.id === noteId)?.frontmatter.title || "Untitled";
+            return (
+              <Dock.Tab title={title} closeLabel={`Unpin ${title}`}>
+                <PinnedNoteView noteId={noteId} />
+              </Dock.Tab>
+            );
+          }
+          const tool = enabled.find((t) => t.id === tab.tool);
+          const Panel = tool?.panel;
+          return (
+            <Dock.Tab
+              title={tool?.name ?? tab.tool}
+              icon={tool && <Icon icon={tool.icon} className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {tool && Panel ? (
+                <>
+                  <ExtensionPanelHeader extension={tool} />
+                  <div className="min-h-0 flex-1">
+                    <Panel extension={tool} />
+                  </div>
+                </>
+              ) : null}
+            </Dock.Tab>
+          );
+        }}
+      </Dock>
     </div>
   );
 }

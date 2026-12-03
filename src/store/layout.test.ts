@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { createHelmLayout, createNoteListWidthStore, NAV_BOUNDS } from "./layout";
+import { createHelmLayout, createNoteListWidthStore, RIGHT_BOUNDS } from "./layout";
 
 beforeEach(() => localStorage.clear());
 
@@ -14,9 +14,11 @@ it("persists toggles and clamped widths", () => {
   const layout = createHelmLayout();
   layout.toggle("right");
   layout.resize("left", 999);
+  layout.resize("right", 100);
   expect(createHelmLayout().getState()).toEqual({
-    left: { open: true, width: NAV_BOUNDS.max },
-    right: { open: true, width: 320 },
+    // No fixed maximum; the minimum still holds.
+    left: { open: true, width: 999 },
+    right: { open: true, width: RIGHT_BOUNDS.min },
   });
 });
 

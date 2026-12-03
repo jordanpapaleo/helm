@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { DEFAULT_LAYOUT } from "../../lib/workspace-layout";
-import { useLayoutStore } from "../../store/layout";
+import { helmLayout } from "../../store/layout";
 import { useUIStore } from "../../store/ui";
 import { AppShell } from "./AppShell";
 
@@ -20,16 +19,16 @@ vi.mock("./MainPanel", async () => {
 vi.mock("./LeftColumn", () => ({ LeftColumn: () => <div>Navigation</div> }));
 vi.mock("./NoteListPanel", () => ({ NoteListPanel: () => <div>Note list</div> }));
 vi.mock("../settings/SettingsModal", () => ({ SettingsModal: () => <div>Settings dialog</div> }));
+function setWidth(width: number) {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  window.dispatchEvent(new Event("resize"));
+}
+
 beforeEach(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  window.innerWidth = 1600;
-  useLayoutStore.setState({ preferences: DEFAULT_LAYOUT, priority: "left" });
+  setWidth(1600);
+  localStorage.clear();
+  helmLayout.setOpen("left", true);
+  helmLayout.setOpen("right", false);
   useUIStore.setState({ activeView: "notes", settingsOpen: false });
   mounts = 0;
 });
@@ -67,12 +66,13 @@ it("keeps the collapsed sidebar nav usable when the left panel is closed", () =>
 
   fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
   expect(screen.queryByText("Navigation")).not.toBeInTheDocument();
-  expect(screen.queryByText("Note list")).not.toBeInTheDocument();
-  expect(useLayoutStore.getState().preferences.leftOpen).toBe(false);
+  // The note list is part of the main area now, so it stays when navigation closes.
+  expect(screen.getByText("Note list")).toBeInTheDocument();
+  expect(helmLayout.getState().left?.open).toBe(false);
 
   fireEvent.click(screen.getByRole("button", { name: "Eisenhower" }));
   expect(useUIStore.getState().activeView).toBe("eisenhower");
-  expect(useLayoutStore.getState().preferences.leftOpen).toBe(false);
+  expect(helmLayout.getState().left?.open).toBe(false);
   expect(screen.getByRole("button", { name: "Eisenhower" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -83,4 +83,57 @@ it("keeps the collapsed sidebar nav usable when the left panel is closed", () =>
   expect(screen.queryByText("Note list")).not.toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Sidebar" })).not.toBeInTheDocument();
   expect(useUIStore.getState().activeView).toBe("eisenhower");
+});
+
+it("shows the note list in the main area on Notes, with its own resize handle", () => {
+  render(<AppShell />);
+  const main = screen.getByRole("main");
+  const list = screen.getByText("Note list");
+  expect(main).toContainElement(list);
+  expect(main).toContainElement(screen.getByRole("textbox", { name: "Editor" }));
+  expect(screen.getByRole("separator", { name: "Resize note list" })).toBeInTheDocument();
+  expect(main).not.toContainElement(screen.getByText("Navigation"));
+});
+
+it("has no note list outside the Notes view, and keeps the editor mounted across views", () => {
+  render(<AppShell />);
+  act(() => useUIStore.setState({ activeView: "kanban" }));
+  expect(screen.queryByText("Note list")).not.toBeInTheDocument();
+  expect(screen.queryByRole("separator", { name: "Resize note list" })).not.toBeInTheDocument();
+  act(() => useUIStore.setState({ activeView: "notes" }));
+  expect(mounts).toBe(1);
+});
+
+it("collapses to the shared 52px icon rail", () => {
+  render(<AppShell />);
+  fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
+  expect(screen.getByRole("navigation", { name: "Sidebar" })).toHaveClass("w-[52px]");
+});
+
+it("hides both side panels below 900px and brings them back", () => {
+  helmLayout.setOpen("right", true);
+  render(<AppShell />);
+  act(() => setWidth(899));
+  expect(screen.queryByText("Navigation")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Extension panel")).not.toBeVisible();
+  act(() => setWidth(900));
+  expect(screen.getByText("Navigation")).toBeInTheDocument();
+  expect(screen.getByLabelText("Extension panel")).toBeVisible();
+});
+
+it("keeps the right panel mounted while it is closed", () => {
+  render(<AppShell />);
+  expect(screen.getByLabelText("Extension panel")).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Toggle right panel" }));
+  expect(screen.getByLabelText("Extension panel")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Toggle right panel" })).toHaveAttribute(
+    "aria-controls",
+    "vt-panel-right",
+  );
+});
+
+it("keeps the icon rail below 900px so navigation stays reachable", () => {
+  render(<AppShell />);
+  act(() => setWidth(899));
+  expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeInTheDocument();
 });

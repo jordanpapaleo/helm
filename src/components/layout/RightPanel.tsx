@@ -137,7 +137,7 @@ export function RightPanel() {
         )}
         <button
           type="button"
-          className="workspace-toolbar-button"
+          className="vt-icon-button"
           aria-label="Manage tools"
           title="Manage tools"
           onClick={openToolsSettings}

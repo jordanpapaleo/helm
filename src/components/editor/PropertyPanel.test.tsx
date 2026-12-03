@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTE_STATES } from "../../lib/constants";
-import { DEFAULT_LAYOUT } from "../../lib/workspace-layout";
-import { useLayoutStore } from "../../store/layout";
+import { helmLayout } from "../../store/layout";
 import { usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
 import { useToastStore } from "../../store/toast";
 import type { NoteFrontmatter } from "../../types/note";
@@ -457,7 +456,7 @@ describe("PropertyPanel pin to side", () => {
   beforeEach(() => {
     localStorage.clear();
     usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
-    useLayoutStore.setState({ preferences: DEFAULT_LAYOUT, priority: "left" });
+    helmLayout.setOpen("right", false);
   });
 
   it("pins this note in the right panel without changing the list-pin flag", () => {
@@ -467,7 +466,7 @@ describe("PropertyPanel pin to side", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pin to side" }));
 
     expect(usePinnedPanelStore.getState().noteIds).toEqual(["01JPMXYZ123"]);
-    expect(useLayoutStore.getState().preferences.rightOpen).toBe(true);
+    expect(helmLayout.getState().right?.open).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Pinned")).toBeChecked();
     const unpin = screen.getByRole("button", { name: "Unpin from side" });

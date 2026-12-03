@@ -42,7 +42,7 @@ This opens a native app window backed by a hot-reloading React frontend. Rust ch
 To run just the Vite frontend in a browser (no Tauri APIs):
 ```sh
 npm run dev
-# Open http://localhost:1420
+# Open http://localhost:1430
 ```
 
 > **Note:** File system operations (reading/writing notes) require the full Tauri dev environment. The browser-only mode is useful for UI work that doesn't touch the vault.

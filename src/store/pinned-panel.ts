@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useLayoutStore } from "./layout";
+import { helmLayout } from "./layout";
 
 const KEY = "helm-pinned-panel";
 /** Enough tabs to keep a few references open; older pins drop off the front. */
@@ -78,9 +78,7 @@ export const usePinnedPanelStore = create<PinnedPanelState>((set, get) => ({
 
 /** Open the right panel without closing it when it is already the user's choice. */
 export function showRightPanel() {
-  const { preferences, toggle } = useLayoutStore.getState();
-  if (!preferences.rightOpen) toggle("right", false);
-  else useLayoutStore.setState({ priority: "right" });
+  helmLayout.setOpen("right", true);
 }
 
 export function pinNoteToSide(id: string) {

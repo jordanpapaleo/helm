@@ -1,33 +1,49 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import { DEFAULT_LAYOUT } from "../lib/workspace-layout";
-import { useLayoutStore } from "./layout";
+import { beforeEach, expect, it } from "vitest";
+import { createHelmLayout, createNoteListWidthStore, NAV_BOUNDS } from "./layout";
 
-beforeEach(() => {
-  localStorage.clear();
-  useLayoutStore.setState({ preferences: DEFAULT_LAYOUT, priority: "left" });
-});
-it("persists user choices and settled widths without navigation state", () => {
-  useLayoutStore.getState().toggle("right", false);
-  useLayoutStore.getState().resize("navigation", 999);
-  const saved = JSON.parse(localStorage.getItem("helm-layout") ?? "null");
-  expect(saved).toEqual({
-    ...DEFAULT_LAYOUT,
-    rightOpen: true,
-    widths: { ...DEFAULT_LAYOUT.widths, navigation: 360 },
-  });
-  expect(useLayoutStore.getState().priority).toBe("right");
-});
-it("allows reopening a temporarily hidden panel without switching its preference off", () => {
-  useLayoutStore.setState({ preferences: { ...DEFAULT_LAYOUT, rightOpen: true } });
-  useLayoutStore.getState().toggle("left", false);
-  expect(useLayoutStore.getState()).toMatchObject({
-    preferences: { leftOpen: true, rightOpen: true },
-    priority: "left",
+beforeEach(() => localStorage.clear());
+
+it("starts with navigation open and the right panel closed", () => {
+  expect(createHelmLayout().getState()).toEqual({
+    left: { open: true, width: 220 },
+    right: { open: false, width: 320 },
   });
 });
-it("recovers from corrupt persisted JSON on restart", async () => {
-  localStorage.setItem("helm-layout", "{broken");
-  vi.resetModules();
-  const { useLayoutStore: restarted } = await import("./layout");
-  expect(restarted.getState().preferences).toEqual(DEFAULT_LAYOUT);
+
+it("persists toggles and clamped widths", () => {
+  const layout = createHelmLayout();
+  layout.toggle("right");
+  layout.resize("left", 999);
+  expect(createHelmLayout().getState()).toEqual({
+    left: { open: true, width: NAV_BOUNDS.max },
+    right: { open: true, width: 320 },
+  });
+});
+
+it("carries over the old helm-layout preferences", () => {
+  localStorage.setItem(
+    "helm-layout",
+    JSON.stringify({
+      leftOpen: false,
+      rightOpen: true,
+      widths: { navigation: 300, notes: 350, right: 400 },
+    }),
+  );
+  expect(createHelmLayout().getState()).toEqual({
+    left: { open: false, width: 300 },
+    right: { open: true, width: 400 },
+  });
+  expect(createNoteListWidthStore().getState().width).toBe(350);
+});
+
+it("persists and clamps the note list width", () => {
+  createNoteListWidthStore().getState().resize(9999);
+  expect(createNoteListWidthStore().getState().width).toBe(480);
+});
+
+it("recovers from corrupt saved layouts", () => {
+  localStorage.setItem("helm.panels", "{broken");
+  localStorage.setItem("helm.noteListWidth", "{broken");
+  expect(createHelmLayout().getState().left).toEqual({ open: true, width: 220 });
+  expect(createNoteListWidthStore().getState().width).toBe(260);
 });

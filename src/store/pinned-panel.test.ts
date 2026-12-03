@@ -1,6 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { DEFAULT_LAYOUT } from "../lib/workspace-layout";
-import { useLayoutStore } from "./layout";
+import { helmLayout } from "./layout";
 import {
   MAX_PINNED_NOTES,
   pinNoteToSide,
@@ -12,7 +11,7 @@ import {
 beforeEach(() => {
   localStorage.clear();
   usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
-  useLayoutStore.setState({ preferences: DEFAULT_LAYOUT, priority: "left" });
+  helmLayout.setOpen("right", false);
 });
 
 it("pins notes as tabs, selects the newest, and ignores duplicates", () => {
@@ -60,18 +59,11 @@ it("selects a neighbor when the active tab is unpinned", () => {
 
 it("opens the right panel when a note is pinned and leaves it open on unpin", () => {
   pinNoteToSide("todo");
-  expect(useLayoutStore.getState()).toMatchObject({
-    preferences: { rightOpen: true },
-    priority: "right",
-  });
-  useLayoutStore.setState({ priority: "left" });
+  expect(helmLayout.getState().right?.open).toBe(true);
   pinNoteToSide("reference");
-  expect(useLayoutStore.getState()).toMatchObject({
-    preferences: { rightOpen: true },
-    priority: "right",
-  });
+  expect(helmLayout.getState().right?.open).toBe(true);
   unpinNoteFromSide("todo");
-  expect(useLayoutStore.getState().preferences.rightOpen).toBe(true);
+  expect(helmLayout.getState().right?.open).toBe(true);
   expect(usePinnedPanelStore.getState().noteIds).toEqual(["reference"]);
 });
 

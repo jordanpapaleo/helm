@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { Nav, SettingsButton } from "@jordanpapaleo/voltron-ui";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import React, { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
@@ -804,7 +805,7 @@ export function LeftColumn() {
   }
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden border-r border-base-300">
+    <Nav label="Navigation" className="min-w-0 overflow-hidden">
       <div className="flex flex-1 flex-col overflow-hidden py-2">
         {/* View nav */}
         <ul className="mb-4">
@@ -1096,17 +1097,9 @@ export function LeftColumn() {
         )}
       </div>
 
-      {/* Footer */}
-      <div className="flex items-center justify-between border-t border-base-300 px-2 py-2">
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          title="Settings"
-          className="btn btn-ghost btn-xs btn-square opacity-60 hover:opacity-100"
-        >
-          <Icon icon="uil:setting" className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
+      <Nav.Footer>
+        <SettingsButton onClick={() => setSettingsOpen(true)} />
+      </Nav.Footer>
 
       {createProjectOpen && (
         <CreateProjectDialog
@@ -1151,6 +1144,6 @@ export function LeftColumn() {
           onClose={() => setTrashMenu(null)}
         />
       )}
-    </div>
+    </Nav>
   );
 }

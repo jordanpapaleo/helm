@@ -6,8 +6,7 @@ import { parseNote } from "../../lib/note-parser";
 import type { Project } from "../../lib/projects";
 import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { tauriCommands } from "../../lib/tauri-commands";
-import { DEFAULT_LAYOUT } from "../../lib/workspace-layout";
-import { useLayoutStore } from "../../store/layout";
+import { helmLayout } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
 import { usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
 import { useProjectStore } from "../../store/projects";
@@ -638,10 +637,10 @@ describe("NoteListPanel — note menu actions", () => {
     useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
     useProjectStore.setState({ projects: [] });
     usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
-    useLayoutStore.setState({ preferences: DEFAULT_LAYOUT, priority: "left" });
+    helmLayout.setOpen("right", false);
     useToastStore.setState({ toasts: [] });
     localStorage.removeItem("helm-pinned-panel");
-    localStorage.removeItem("helm-layout");
+    localStorage.removeItem("helm.panels");
   });
 
   it("lists the new actions with the rest of the note menu", () => {
@@ -707,7 +706,7 @@ describe("NoteListPanel — note menu actions", () => {
     await activate(user, "Add to Right panel");
 
     expect(usePinnedPanelStore.getState().noteIds).toEqual(["01JPMXYZ123"]);
-    expect(useLayoutStore.getState().preferences.rightOpen).toBe(true);
+    expect(helmLayout.getState().right?.open).toBe(true);
     expect(useNoteStore.getState().notes[0]?.frontmatter.pinned).toBe(true);
     expect(tauriCommands.writeNote).not.toHaveBeenCalled();
   });

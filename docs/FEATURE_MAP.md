@@ -209,7 +209,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 5. Sidebar and layout
 
-`src/components/layout/LeftColumn.tsx`, `NoteListPanel.tsx`, `AppShell.tsx`, `AppToolbar.tsx`, `CollapsedSidebar.tsx`, `RightPanel.tsx`, `src/components/QuickOpen.tsx`, `src/lib/note-list.ts`, `src/lib/quick-open.ts`, `src/lib/workspace-layout.ts`, `src/store/ui.ts`, `src/store/layout.ts`.
+`src/components/layout/LeftColumn.tsx`, `NoteListPanel.tsx`, `AppShell.tsx`, `AppToolbar.tsx`, `CollapsedSidebar.tsx`, `RightPanel.tsx`, `src/components/QuickOpen.tsx`, `src/lib/note-list.ts`, `src/lib/quick-open.ts`, `src/store/ui.ts`, `src/store/layout.ts`. Frame, side panels, toolbar, rail and separators come from Voltron UI (`@jordanpapaleo/voltron-ui`).
 
 - **Views nav** — Dashboard, Eisenhower, Kanban, Link (graph); also on the collapsed icon rail.
 - **Vaults** — add, remove (confirm; disk untouched), select.
@@ -251,10 +251,12 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - Tag drop appends the frontmatter tag only; refused for locked or sync-blocked notes; invalid or duplicate tag is a no-op.
   - Vault rows accept drops only when that vault is active.
 - **Back/Forward** — view + note + grouping history, max 100, duplicates skipped; ⌘←/⌘→ outside text inputs.
-- **Panels** — `workspace-layout.ts`, `store/layout.ts`, `PanelSeparator.tsx`
-  - Closed left panel collapses to a 40 px icon rail; the note list shows only in Notes.
-  - Widths clamp (nav 180–360, list 200–480, right 240–600) and persist in `helm-layout`; separators resize with arrow keys in 10 px steps.
-  - At narrow widths the center keeps 320 px: right panel hides first, then the left; an explicitly opened side wins.
+- **Panels** — `AppShell.tsx`, `store/layout.ts`; Voltron UI `AppFrame`, `SidePanel`, `PanelSeparator`, `IconRail`
+  - Closed left panel collapses to the shared 52 px icon rail.
+  - The note list is a resizable column at the start of the main area, only in Notes; it stays when the left panel closes.
+  - Widths clamp (nav 180–360, list 200–480, right 240–600). Side panels persist in `helm.panels`, the list width in `helm.noteListWidth`; both carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
+  - Below 900 px window width both side panels hide; they return at their saved widths.
+  - The right panel stays mounted while closed or hidden, so pinned notes and tools keep their state.
 - **Right panel** — `RightPanel.tsx`, `src/store/pinned-panel.ts`
   - Pinned notes are tabs on the left (max 12, oldest dropped, persisted); enabled tools on the right; wrench opens Settings → Tools.
   - Left/Right arrows move between tabs; empty shows **No tools enabled**.

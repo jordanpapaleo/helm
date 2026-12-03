@@ -40,7 +40,7 @@ export function ExtensionPanelHeader({ extension }: { extension: ToolExtension }
       <button
         ref={trigger}
         type="button"
-        className="workspace-toolbar-button -mr-1"
+        className="vt-icon-button -mr-1"
         aria-label={`${name} options`}
         title={`${name} options`}
         aria-haspopup="menu"

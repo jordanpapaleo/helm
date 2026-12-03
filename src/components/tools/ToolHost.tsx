@@ -94,7 +94,7 @@ export function ToolHost({ showPinAction = true }: { showPinAction?: boolean }) 
         {writerEnabled && (
           <button
             type="button"
-            className="workspace-toolbar-button"
+            className="vt-icon-button"
             title="New chat"
             aria-label="New chat"
             disabled={busy}
@@ -111,7 +111,7 @@ export function ToolHost({ showPinAction = true }: { showPinAction?: boolean }) 
         )}
         <button
           type="button"
-          className="workspace-toolbar-button"
+          className="vt-icon-button"
           aria-label="Manage tools"
           title="Manage tools"
           onClick={settings}

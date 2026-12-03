@@ -1,49 +1,74 @@
+// Panel layout. Side panels (open/width) are shared Voltron state; the note
+// list's width (Notes view, inside the main area) is Helm's own.
+import { type Bounds, clampWidth, createPanelLayout } from "@jordanpapaleo/voltron-ui";
 import { create } from "zustand";
-import {
-  clampWidth,
-  type LayoutPreferences,
-  type Panel,
-  validateLayout,
-} from "../lib/workspace-layout";
 
-const KEY = "helm-layout";
-function load() {
+export const NAV_BOUNDS: Bounds = { min: 180, max: 360, initial: 220 };
+export const RIGHT_BOUNDS: Bounds = { min: 240, max: 600, initial: 320 };
+export const NOTE_LIST_BOUNDS: Bounds = { min: 200, max: 480, initial: 260 };
+
+const NOTE_LIST_KEY = "helm.noteListWidth";
+
+/** The pre-Voltron `helm-layout` save: `{ leftOpen, rightOpen, widths: { navigation, notes, right } }`. */
+function readOldLayout(): {
+  leftOpen?: unknown;
+  rightOpen?: unknown;
+  widths?: Record<string, unknown>;
+} | null {
   try {
-    return validateLayout(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+    const old = JSON.parse(localStorage.getItem("helm-layout") ?? "null");
+    return old && typeof old === "object" ? old : null;
   } catch {
-    return validateLayout(null);
+    return null;
   }
 }
-interface LayoutStore {
-  preferences: LayoutPreferences;
-  priority: "left" | "right";
-  toggle: (side: "left" | "right", visible: boolean) => void;
-  resize: (panel: Panel, width: number) => void;
+
+export function createHelmLayout() {
+  return createPanelLayout({
+    storageKey: "helm.panels",
+    left: { bounds: NAV_BOUNDS },
+    right: { bounds: RIGHT_BOUNDS, open: false },
+    migrate: () => {
+      const old = readOldLayout();
+      if (!old) return null;
+      return {
+        left: { open: old.leftOpen, width: old.widths?.navigation },
+        right: { open: old.rightOpen, width: old.widths?.right },
+      };
+    },
+  });
 }
-function persist(preferences: LayoutPreferences) {
+
+export const helmLayout = createHelmLayout();
+
+interface NoteListWidthStore {
+  width: number;
+  resize: (width: number) => void;
+}
+
+function loadNoteListWidth(): number {
   try {
-    localStorage.setItem(KEY, JSON.stringify(preferences));
+    const saved = localStorage.getItem(NOTE_LIST_KEY);
+    if (saved !== null) return clampWidth(JSON.parse(saved), NOTE_LIST_BOUNDS);
   } catch {
-    /* Layout remains usable when storage is unavailable. */
+    return NOTE_LIST_BOUNDS.initial;
   }
+  return clampWidth(readOldLayout()?.widths?.notes, NOTE_LIST_BOUNDS);
 }
-export const useLayoutStore = create<LayoutStore>((set, get) => ({
-  preferences: load(),
-  priority: "left",
-  toggle: (side, visible) => {
-    const preferences = {
-      ...get().preferences,
-      [side === "left" ? "leftOpen" : "rightOpen"]: !visible,
-    };
-    persist(preferences);
-    set({ preferences, priority: side });
-  },
-  resize: (panel, width) => {
-    const preferences = {
-      ...get().preferences,
-      widths: { ...get().preferences.widths, [panel]: clampWidth(panel, width) },
-    };
-    persist(preferences);
-    set({ preferences });
-  },
-}));
+
+export function createNoteListWidthStore() {
+  return create<NoteListWidthStore>((set) => ({
+    width: loadNoteListWidth(),
+    resize: (value) => {
+      const width = clampWidth(value, NOTE_LIST_BOUNDS);
+      set({ width });
+      try {
+        localStorage.setItem(NOTE_LIST_KEY, JSON.stringify(width));
+      } catch {
+        /* Width stays usable in memory when storage is unavailable. */
+      }
+    },
+  }));
+}
+
+export const useNoteListWidth = createNoteListWidthStore();

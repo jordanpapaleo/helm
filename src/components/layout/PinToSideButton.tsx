@@ -17,7 +17,7 @@ export const PinToSideButton = memo(function PinToSideButton({
   const label = pinned ? "Unpin from side" : "Pin to side";
   const className =
     variant === "toolbar"
-      ? "workspace-toolbar-button"
+      ? "vt-icon-button"
       : `btn btn-ghost btn-sm btn-square ${
           pinned ? "text-[var(--color-accent)]" : "text-[var(--color-text-muted)]"
         }`;

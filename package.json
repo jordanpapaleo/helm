@@ -28,6 +28,7 @@
     "@dnd-kit/state": "0.4.0",
     "@iconify-json/uil": "1.2.3",
     "@iconify/react": "6.0.2",
+    "@jordanpapaleo/voltron-ui": "file:../voltron-ui",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.6.0",
     "@tauri-apps/plugin-opener": "^2",

@@ -46,32 +46,37 @@ describe("SettingsModal note font", () => {
   });
 });
 
-describe("SettingsModal typography alignment", () => {
-  it("keeps the dialog wide and left-aligns the typography controls", () => {
+describe("SettingsModal layout", () => {
+  it("uses the shared Settings layout: sections on the left, the chosen one on the right", () => {
     render(<SettingsModal onClose={() => {}} />);
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Settings sections" })).toHaveAttribute(
+      "aria-orientation",
+      "vertical",
+    );
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Tools",
+      "Typography",
+      "Themes",
+      "General",
+      "Sync",
+    ]);
     fireEvent.click(screen.getByRole("tab", { name: "Typography" }));
-
-    const dialog = screen.getByRole("heading", { name: "Settings" }).parentElement?.parentElement;
-    expect(dialog).toHaveStyle({ width: "760px" });
-
-    const preview = screen.getByText("The quick brown fox jumps over the lazy dog.");
-    const panel = preview.parentElement;
-    expect(panel).toHaveClass("w-full", "items-stretch", "text-left");
-    expect(panel?.className).not.toMatch(
-      /\bmx-auto\b|\bitems-center\b|\bjustify-center\b|\bw-fit\b|\bmax-w-/,
-    );
-
-    for (const name of ["Font", "Font Size", "Line Height"]) {
-      const label = screen.getByText(name);
-      expect(label).toHaveClass("text-left");
-      expect(label.className).not.toMatch(/\btext-right\b|\btext-center\b/);
+    expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
+    expect(screen.getByText("The quick brown fox jumps over the lazy dog.")).toBeInTheDocument();
+    for (const name of ["Font Size", "Line Height"]) {
+      expect(screen.getByRole("slider", { name })).toBeInTheDocument();
     }
+  });
 
-    expect(preview).toHaveClass("w-full", "text-left");
-    expect(screen.getByRole("button", { name: "Restore Defaults" }).parentElement).toHaveClass(
-      "w-full",
-      "text-left",
-    );
+  it("uses the shared theme picker, light themes first", () => {
+    render(<SettingsModal onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Themes" }));
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(15);
+    expect(radios[0]).toHaveAccessibleName("CMYK");
+    fireEvent.click(screen.getByRole("radio", { name: "Nord" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("nord");
   });
 });
 
@@ -88,10 +93,10 @@ describe("SettingsModal General tab toggles", () => {
       { name: "Default to Markdown view", checked: false },
     ];
 
-    expect(screen.queryByRole("checkbox", { name: /pinned notes float/i })).toBeNull();
+    expect(screen.queryByRole("switch", { name: /pinned notes float/i })).toBeNull();
 
     for (const row of rows) {
-      const toggle = screen.getByRole("checkbox", { name: row.name });
+      const toggle = screen.getByRole("switch", { name: row.name });
       expect(toggle).toHaveClass("toggle");
       expect(toggle).toHaveProperty("checked", row.checked);
     }
@@ -100,12 +105,12 @@ describe("SettingsModal General tab toggles", () => {
   it("persists each toggle through the same settings fields", () => {
     openGeneralTab();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Autocomplete WikiLinks" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Auto-save on edit" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show note count on tags" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show archived notes" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Enable Projects" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Default to Markdown view" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Autocomplete WikiLinks" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Auto-save on edit" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show note count on tags" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show archived notes" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enable Projects" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Default to Markdown view" }));
 
     const settings = useSettingsStore.getState().settings;
     expect(settings).toMatchObject({
@@ -125,7 +130,7 @@ describe("SettingsModal General tab toggles", () => {
       defaultNoteView: "markdown",
     });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Default to Markdown view" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Default to Markdown view" }));
     expect(useSettingsStore.getState().settings.defaultNoteView).toBe("editor");
   });
 
@@ -133,7 +138,7 @@ describe("SettingsModal General tab toggles", () => {
     const user = userEvent.setup();
     openGeneralTab();
 
-    const toggle = screen.getByRole("checkbox", { name: "Show archived notes" });
+    const toggle = screen.getByRole("switch", { name: "Show archived notes" });
     toggle.focus();
     expect(toggle).toHaveFocus();
     await user.keyboard(" ");

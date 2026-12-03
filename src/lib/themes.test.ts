@@ -93,19 +93,19 @@ describe("THEMES", () => {
 describe("injectThemeStyles", () => {
   afterEach(() => {
     // Clean up any injected style element after each test
-    document.getElementById("helm-themes")?.remove();
+    document.getElementById("voltron-themes")?.remove();
   });
 
-  it("creates a <style> element with id 'helm-themes'", () => {
+  it("creates a <style> element with id 'voltron-themes'", () => {
     injectThemeStyles();
-    const el = document.getElementById("helm-themes");
+    const el = document.getElementById("voltron-themes");
     expect(el).not.toBeNull();
     expect(el?.tagName.toLowerCase()).toBe("style");
   });
 
   it("the injected CSS contains every theme id as a data-theme selector", () => {
     injectThemeStyles();
-    const el = document.getElementById("helm-themes") as HTMLStyleElement;
+    const el = document.getElementById("voltron-themes") as HTMLStyleElement;
     for (const theme of THEMES) {
       expect(el.textContent).toContain(`[data-theme="${theme.id}"]`);
     }
@@ -113,7 +113,7 @@ describe("injectThemeStyles", () => {
 
   it("the injected CSS contains expected CSS custom properties", () => {
     injectThemeStyles();
-    const el = document.getElementById("helm-themes") as HTMLStyleElement;
+    const el = document.getElementById("voltron-themes") as HTMLStyleElement;
     const css = el.textContent ?? "";
     expect(css).toContain("--color-primary");
     expect(css).toContain("--color-base-100");
@@ -124,13 +124,13 @@ describe("injectThemeStyles", () => {
   it("calling injectThemeStyles a second time reuses the existing element", () => {
     injectThemeStyles();
     injectThemeStyles();
-    const elements = document.querySelectorAll("#helm-themes");
+    const elements = document.querySelectorAll("#voltron-themes");
     expect(elements.length).toBe(1);
   });
 
   it("the injected CSS includes the color-scheme property for each theme", () => {
     injectThemeStyles();
-    const el = document.getElementById("helm-themes") as HTMLStyleElement;
+    const el = document.getElementById("voltron-themes") as HTMLStyleElement;
     const css = el.textContent ?? "";
     expect(css).toContain("color-scheme: light");
     expect(css).toContain("color-scheme: dark");

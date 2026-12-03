@@ -448,7 +448,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 `src/components/settings/*`, `src/lib/settings.ts`, `src/store/settings.ts`, `src/lib/themes.ts`, `src/store/theme.ts`, `src/components/tools/*`, `src/store/extensions.ts`, `src/store/tools.ts`, `src/store/writer.ts`, `src-tauri/src/writer.rs`, `src-tauri/src/writer_api.rs`.
 
-- **Settings modal** — tabs Tools, Typography, Themes, General, Sync; Escape or backdrop closes.
+- **Settings modal** — Voltron UI `SettingsDialog`: sections Tools, Typography, Themes, General, Sync listed on the left (arrow keys move), content on the right; Escape, × or backdrop closes; focus returns to the opener. Themes use the shared `ThemePicker` (light themes first); the catalog comes from Voltron UI. General toggles are shared `SettingToggle` switches.
 - **Typography** — note font (system, serif, mono), font size 12–24, line height 1.2–2.2, Restore Defaults; an unknown saved font is dropped.
 - **Themes** — 15 themes; light themes listed first; persisted in `helm-theme`; unknown id falls back to the first theme.
 - **General toggles** — Autocomplete wiki links, Auto-save on edit, Show note count on tags, Show archived notes (off), Enable Projects (off), Default note view.

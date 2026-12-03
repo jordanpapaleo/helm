@@ -806,6 +806,13 @@ export function LeftColumn() {
 
   return (
     <Nav label="Navigation" className="min-w-0 overflow-hidden">
+      <Nav.Header className="pb-0">
+        <Nav.Title
+          icon={<Icon icon="uil:anchor" className="h-5 w-5 text-primary" aria-hidden="true" />}
+        >
+          Helm
+        </Nav.Title>
+      </Nav.Header>
       <div className="flex flex-1 flex-col overflow-hidden py-2">
         {/* View nav */}
         <ul className="mb-4">

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { helmLayout } from "../../store/layout";
 import { useUIStore } from "../../store/ui";
@@ -136,4 +136,13 @@ it("keeps the icon rail below 900px so navigation stays reachable", () => {
   render(<AppShell />);
   act(() => setWidth(899));
   expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeInTheDocument();
+});
+
+it("shows the app name at the top of the left nav", async () => {
+  vi.resetModules();
+  vi.doUnmock("./LeftColumn");
+  const { LeftColumn } = await import("./LeftColumn");
+  render(<LeftColumn />);
+  const nav = screen.getByRole("navigation", { name: "Navigation" });
+  expect(within(nav).getByText("Helm")).toHaveClass("font-semibold", "px-2", "py-2");
 });

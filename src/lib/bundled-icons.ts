@@ -11,6 +11,7 @@ const uil = source as IconifyJSON;
  * names a `uil:` icon that is missing from this list.
  */
 export const BUNDLED_ICON_NAMES = [
+  "anchor",
   "angle-down",
   "angle-right",
   "angle-up",

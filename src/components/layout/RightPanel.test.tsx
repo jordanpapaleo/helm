@@ -11,6 +11,21 @@ import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
 import { RightPanel } from "./RightPanel";
 
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+// The real xterm runs here (it lives in Voltron's dependencies); give jsdom what it needs.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener() {},
+  removeListener() {},
+  addEventListener() {},
+  removeEventListener() {},
+  dispatchEvent: () => false,
+})) as unknown as typeof window.matchMedia;
+
 vi.mock("../../lib/tauri-commands", () => ({
   tauriCommands: { writerSend: vi.fn(), writerCancel: vi.fn() },
 }));
@@ -241,4 +256,30 @@ it("shows one tool panel at a time and keeps pinned notes beside the tools", asy
   fireEvent.click(screen.getByRole("tab", { name: "Todo" }));
   expect(screen.getByRole("article", { name: "Pinned note Todo" })).toHaveTextContent("Buy milk");
   expect(useNoteStore.getState().selectedNoteId).toBe("draft");
+});
+
+it("offers Terminal under +, opening a shell in the active vault's folder", async () => {
+  invoke.mockImplementation(async (cmd: string) =>
+    cmd === "plugin:voltron-terminal|open"
+      ? { id: "t1", title: "zsh" }
+      : cmd.endsWith("|list")
+        ? []
+        : "",
+  );
+  useNoteStore.setState({
+    vaults: [{ id: "v1", name: "helm", path: "/Users/me/Desktop/helm" }] as never,
+    activeVaultId: "v1",
+  });
+  render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+  expect(items.at(-1)).toBe("Terminal");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Terminal" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("plugin:voltron-terminal|open", {
+      scope: "helm",
+      cwd: "/Users/me/Desktop/helm",
+      command: null,
+    }),
+  );
 });

@@ -264,6 +264,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools (disabled ones greyed with "Turn on in Settings → Tools"); Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
   - Pinned notes are Note tabs (max 12, oldest dropped, persisted in `helm-pinned-panel`, still the source of truth). Pinning opens or focuses the note's tab; closing a Note tab (× "Unpin …") unpins it.
   - Enabling a tool opens its tab (first enabled tool shows first); disabling closes it. Tools are managed in Settings → Tools (no wrench in the panel).
+  - "+" also offers **Terminal**, Voltron's shared tool (`tauri-plugin-voltron-terminal`): each tab is a login shell opened in the active vault's folder; several may be open; closing the tab ends the shell. `HELM_TOOL_CONFIG` lists the right panel's tools.
   - Left/Right arrows move between tabs; an empty dock shows **Open a tool with +**. Tab content stays mounted while hidden or moved.
 
 ## 6. Note creation and templates

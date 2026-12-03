@@ -19,6 +19,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
+# Voltron UI's shared terminal (linked checkout while developing; a git tag at release).
+tauri-plugin-voltron-terminal = { path = "../../voltron-ui/crates/tauri-plugin-voltron-terminal" }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"

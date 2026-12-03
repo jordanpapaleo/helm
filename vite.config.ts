@@ -13,7 +13,7 @@ export default defineConfig(async () => ({
   // voltronDevReload: reload when the linked Voltron UI stylesheet changes (dev only).
   plugins: [react(), tailwindcss(), voltronDevReload()],
   // Voltron UI is linked from ../voltron-ui during development; use one React.
-  resolve: { dedupe: ["react", "react-dom"] },
+  resolve: { dedupe: ["react", "react-dom", "@tauri-apps/api"] },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
@@ -39,6 +39,8 @@ export default defineConfig(async () => ({
     },
   },
   test: {
+    // Run the linked Voltron UI through Vite so mocks and dedupe apply to it too.
+    server: { deps: { inline: [/@jordanpapaleo\/voltron-ui/, /voltron-ui\/dist/] } },
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     globals: true,

@@ -1,6 +1,12 @@
 // Panel layout. Side panels (open/width) are shared Voltron state; the note
 // list's width (Notes view, inside the main area) is Helm's own.
-import { type Bounds, clampWidth, createPanelLayout } from "@jordanpapaleo/voltron-ui";
+import {
+  type Bounds,
+  clampWidth,
+  createPaneLayout,
+  createPanelLayout,
+  singlePane,
+} from "@jordanpapaleo/voltron-ui";
 import { create } from "zustand";
 
 export const NAV_BOUNDS: Bounds = { min: 180, max: 360, initial: 220 };
@@ -72,3 +78,9 @@ export function createNoteListWidthStore() {
 }
 
 export const useNoteListWidth = createNoteListWidthStore();
+
+/** The center pane workspace. One pane for now; splitting arrives per content type. */
+export const helmPanes = createPaneLayout({
+  storageKey: "helm.panes",
+  initial: singlePane("main"),
+});

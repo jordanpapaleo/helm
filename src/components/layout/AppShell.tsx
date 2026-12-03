@@ -1,14 +1,17 @@
 import {
   AppFrame,
   Main,
+  Pane,
   PanelSeparator,
+  PaneWorkspace,
   SidePanel,
   usePanelLayout,
 } from "@jordanpapaleo/voltron-ui";
 import { useEffect, useState } from "react";
 import { installEditorShortcutListener } from "../../lib/editor-shortcuts";
-import { helmLayout, NOTE_LIST_BOUNDS, useNoteListWidth } from "../../store/layout";
-import { useUIStore } from "../../store/ui";
+import { helmLayout, helmPanes, NOTE_LIST_BOUNDS, useNoteListWidth } from "../../store/layout";
+import { useNoteStore } from "../../store/notes";
+import { useUIStore, type View } from "../../store/ui";
 import { DuplicateIdsAlert } from "../DuplicateIdsAlert";
 import { QuickOpen } from "../QuickOpen";
 import { SettingsModal } from "../settings/SettingsModal";
@@ -46,9 +49,25 @@ function NoteListColumn() {
   );
 }
 
+/** Pane titles match the view names in the nav. */
+const VIEW_TITLES: Record<View, string> = {
+  notes: "Notes",
+  dashboard: "Dashboard",
+  eisenhower: "Eisenhower",
+  kanban: "Kanban",
+  graph: "Link",
+};
+
+function useSelectedNoteTitle(): string | undefined {
+  return useNoteStore(
+    (s) => s.notes.find((n) => n.frontmatter.id === s.selectedNoteId)?.frontmatter.title,
+  );
+}
+
 export function AppShell() {
   const { activeView, goBack, goForward, settingsOpen, setSettingsOpen } = useUIStore();
   const layout = usePanelLayout(helmLayout);
+  const noteTitle = useSelectedNoteTitle();
 
   useEffect(() => installEditorShortcutListener(), []);
 
@@ -82,11 +101,20 @@ export function AppShell() {
         <SidePanel {...layout.panel("left")} collapsed={<CollapsedSidebar />}>
           <LeftColumn />
         </SidePanel>
-        <Main>
-          <div className="flex min-h-0 min-w-0 flex-1">
-            {activeView === "notes" && <NoteListColumn />}
-            <MainPanel />
-          </div>
+        <Main className="p-1">
+          <PaneWorkspace layout={helmPanes}>
+            {() => (
+              <Pane
+                title={VIEW_TITLES[activeView]}
+                context={activeView === "notes" ? noteTitle : undefined}
+              >
+                <div className="flex min-h-0 min-w-0 flex-1">
+                  {activeView === "notes" && <NoteListColumn />}
+                  <MainPanel />
+                </div>
+              </Pane>
+            )}
+          </PaneWorkspace>
         </Main>
         <SidePanel {...layout.panel("right")} keepMounted>
           <aside aria-label="Extension panel" className="h-full overflow-hidden bg-base-100">

@@ -146,3 +146,16 @@ it("shows the app name at the top of the left nav", async () => {
   const nav = screen.getByRole("navigation", { name: "Navigation" });
   expect(within(nav).getByText("Helm")).toHaveClass("font-semibold", "px-2", "py-2");
 });
+
+it("shows the main area as one pane named after the view, with its actions off", () => {
+  render(<AppShell />);
+  const pane = screen.getByRole("region", { name: "Notes" });
+  expect(within(pane).getByText("Note list")).toBeInTheDocument();
+  expect(within(pane).getByRole("textbox", { name: "Editor" })).toBeInTheDocument();
+  for (const name of ["Split right", "Split down", "Expand pane", "Close pane"]) {
+    expect(within(pane).getByRole("button", { name })).toBeDisabled();
+  }
+  act(() => useUIStore.setState({ activeView: "graph" }));
+  expect(screen.getByRole("region", { name: "Link" })).toBeInTheDocument();
+  expect(mounts).toBe(1);
+});

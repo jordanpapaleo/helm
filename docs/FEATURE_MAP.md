@@ -257,6 +257,9 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - Widths clamp (nav 180–360, list 200–480, right 240–600). Side panels persist in `helm.panels`, the list width in `helm.noteListWidth`; both carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
   - Below 900 px window width both side panels hide; they return at their saved widths.
   - The right panel stays mounted while closed or hidden, so pinned notes and tools keep their state.
+- **Main pane** — `AppShell.tsx`, `store/layout.ts` (`helmPanes`, saved in `helm.panes`); Voltron UI `PaneWorkspace`, `Pane`
+  - The main area is a single pane titled after the view (Notes, Dashboard, Eisenhower, Kanban, Link); in Notes its context is the selected note's title.
+  - Pane actions (split, expand, close, move) are all disabled until Helm content supports several panes; the view and editor stay mounted across view changes.
 - **Right panel** — `RightPanel.tsx`, `src/store/pinned-panel.ts`
   - Pinned notes are tabs on the left (max 12, oldest dropped, persisted); enabled tools on the right; wrench opens Settings → Tools.
   - Left/Right arrows move between tabs; empty shows **No tools enabled**.

@@ -271,7 +271,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - The right panel stays mounted while closed or hidden, so pinned notes and tools keep their state.
 - **Main pane** — `AppShell.tsx`, `store/layout.ts` (`helmPanes`, saved in `helm.panes`); Voltron UI `PaneWorkspace`, `Pane`
   - The main area is a single pane titled after the view (Note, Dashboard, Eisenhower, Kanban, Link); in the Notes view it holds the editor only, with the selected note's title as its context.
-  - Pane actions (split, expand, close, move) are all disabled until Helm content supports several panes; the view and editor stay mounted across view changes.
+  - The main panel header shows only its title (and any tool context): no split, expand, close or move controls (`controls="none"` on `PaneWorkspace`). Unavailable controls are hidden, never disabled; the view and editor stay mounted across view changes.
 - **Right panel** — `RightPanel.tsx`, `src/store/right-dock.ts`, `src/store/pinned-panel.ts`; Voltron UI `Dock`
   - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools: Chat first (only while a vault is open, see §18), then Terminal; Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
   - Pinned notes are Note tabs (max 12, oldest dropped, persisted in `helm-pinned-panel`, still the source of truth). Pinning opens or focuses the note's tab; closing a Note tab (× "Unpin …") unpins it.

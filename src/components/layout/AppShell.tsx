@@ -69,7 +69,7 @@ export function AppShell() {
           <LeftPanel />
         </SidePanel>
         <Main className="p-1">
-          <PaneWorkspace layout={helmPanes}>
+          <PaneWorkspace layout={helmPanes} controls="none">
             {() => (
               <Pane
                 title={VIEW_TITLES[activeView]}

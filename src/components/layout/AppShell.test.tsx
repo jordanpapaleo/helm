@@ -157,9 +157,10 @@ it("shows the main area as one pane named after the view, with its actions off",
   render(<AppShell />);
   const pane = screen.getByRole("region", { name: "Note" });
   expect(within(pane).getByRole("textbox", { name: "Editor" })).toBeInTheDocument();
-  for (const name of ["Split right", "Split down", "Expand pane", "Close pane"]) {
-    expect(within(pane).getByRole("button", { name })).toBeDisabled();
-  }
+  // Hidden, not disabled: the main panel header keeps its title and no controls.
+  expect(within(pane.querySelector("header") as HTMLElement).queryAllByRole("button")).toHaveLength(
+    0,
+  );
   act(() => useUIStore.setState({ activeView: "graph" }));
   expect(screen.getByRole("region", { name: "Link" })).toBeInTheDocument();
   expect(mounts).toBe(1);

@@ -27,7 +27,6 @@ interface ProjectsSidebarProps {
   folderPaths: string[];
   onOpenProject: (project: Project) => void;
   onOpenFolder: (folderPath: string) => void;
-  onCreate: () => void;
   /** Blank or a template, written into that section folder. */
   onCreateSectionNote: (folderPath: string, templateId: string | null) => void;
   onContextMenu: (event: React.MouseEvent, folderPath: string) => void;
@@ -49,7 +48,6 @@ export function ProjectsSidebar({
   folderPaths,
   onOpenProject,
   onOpenFolder,
-  onCreate,
   onCreateSectionNote,
   onContextMenu,
   onDropNote,
@@ -83,21 +81,7 @@ export function ProjectsSidebar({
   }, [newFolderParent, renamingFolderPath, projects]);
 
   return (
-    <div className="mb-3" data-testid="projects-nav">
-      <div className="mb-1 flex items-center px-2">
-        <span className="flex-1 text-xs font-semibold uppercase tracking-wider opacity-40">
-          Projects
-        </span>
-        <button
-          type="button"
-          aria-label="New project"
-          title="New project"
-          onClick={onCreate}
-          className="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100"
-        >
-          <Icon icon="uil:plus" className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
+    <div data-testid="projects-nav">
       {projects.length === 0 ? (
         <p className="px-2 py-1 text-xs opacity-40">No projects yet</p>
       ) : (

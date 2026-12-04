@@ -198,7 +198,7 @@ describe("KanbanView — project scope", () => {
       vaultPath: "/vault",
     };
     useProjectStore.setState({ projects: [kitchen] });
-    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, enableProjects: true } });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
     useNoteStore.setState({
       notes: [
         makeNote({

@@ -12,12 +12,11 @@ import type { Note } from "../types/note";
 export function useScopedWorkflowNotes(): { notes: Note[]; project: Project | null } {
   const allNotes = useNoteStore((state) => state.notes);
   const showArchivedNotes = useSettingsStore((state) => state.settings.showArchivedNotes);
-  const enableProjects = useSettingsStore((state) => state.settings.enableProjects);
   const projects = useProjectStore((state) => state.projects);
   const selectedGrouping = useUIStore((state) => state.selectedGrouping);
 
   return useMemo(() => {
     const visible = visibleNotes(allNotes, showArchivedNotes);
-    return notesInProjectScope(visible, selectedGrouping, projects, enableProjects);
-  }, [allNotes, showArchivedNotes, enableProjects, projects, selectedGrouping]);
+    return notesInProjectScope(visible, selectedGrouping, projects);
+  }, [allNotes, showArchivedNotes, projects, selectedGrouping]);
 }

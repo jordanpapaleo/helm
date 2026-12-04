@@ -1,6 +1,7 @@
 import { Icon } from "@iconify/react";
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createNote, creationTargetFromUI } from "../../lib/create-note";
 import { listTemplateChoices } from "../../lib/templates";
 import { useNoteStore } from "../../store/notes";
@@ -97,7 +98,8 @@ export function TemplateMenu({
     setActiveIndex((next + items.length) % items.length);
   }
 
-  return (
+  // On document.body so a menu opened in one dock window is not clipped or covered by the next.
+  return createPortal(
     <div
       ref={ref}
       id={menuId}
@@ -140,7 +142,8 @@ export function TemplateMenu({
           <span className="truncate">{item.label}</span>
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

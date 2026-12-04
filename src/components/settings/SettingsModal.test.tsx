@@ -108,11 +108,12 @@ describe("SettingsModal General tab toggles", () => {
       { name: "Auto-save on edit", checked: true },
       { name: "Show note count on tags", checked: true },
       { name: "Show archived notes", checked: false },
-      { name: "Enable Projects", checked: false },
       { name: "Default to Markdown view", checked: false },
     ];
 
     expect(screen.queryByRole("switch", { name: /pinned notes float/i })).toBeNull();
+    // Projects are always on.
+    expect(screen.queryByRole("switch", { name: "Enable Projects" })).toBeNull();
 
     for (const row of rows) {
       const toggle = screen.getByRole("switch", { name: row.name });
@@ -128,7 +129,6 @@ describe("SettingsModal General tab toggles", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Auto-save on edit" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show note count on tags" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show archived notes" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Enable Projects" }));
     fireEvent.click(screen.getByRole("switch", { name: "Default to Markdown view" }));
 
     const settings = useSettingsStore.getState().settings;
@@ -137,7 +137,6 @@ describe("SettingsModal General tab toggles", () => {
       autoSaveOnEdit: false,
       showNoteCountOnTags: false,
       showArchivedNotes: true,
-      enableProjects: true,
       defaultNoteView: "markdown",
     } satisfies Partial<Settings>);
     expect(JSON.parse(localStorage.getItem("helm-settings") ?? "{}")).toMatchObject({
@@ -145,7 +144,6 @@ describe("SettingsModal General tab toggles", () => {
       autoSaveOnEdit: false,
       showNoteCountOnTags: false,
       showArchivedNotes: true,
-      enableProjects: true,
       defaultNoteView: "markdown",
     });
 

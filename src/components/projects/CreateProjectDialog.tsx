@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface CreateProjectDialogProps {
   onCancel: () => void;
@@ -17,7 +18,8 @@ export function CreateProjectDialog({ onCancel, onCreate }: CreateProjectDialogP
     nameRef.current?.focus();
   }, []);
 
-  return (
+  // On document.body so the dock window it opens from cannot clip or cover it.
+  return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop captures clicks outside the dialog
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24"
@@ -82,6 +84,7 @@ export function CreateProjectDialog({ onCancel, onCreate }: CreateProjectDialogP
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

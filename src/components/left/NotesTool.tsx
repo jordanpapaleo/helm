@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { Dock, type ToolDefinition } from "@jordanpapaleo/voltron-ui";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useMemo, useState } from "react";
 import { requestNotePdfExport } from "../../hooks/usePdfExport";
@@ -15,6 +16,7 @@ import { moveDestinations, PROJECT_CATEGORIES, projectForPath } from "../../lib/
 import { planTrashRestore, reportPathCollisions } from "../../lib/restore-trash";
 import { tauriCommands } from "../../lib/tauri-commands";
 import { nowTimestamp, timestampDate } from "../../lib/timestamps";
+import { NOTES_TOOL } from "../../store/left-dock";
 import { occupiedNotePaths, useNoteStore } from "../../store/notes";
 import { pinNoteToSide, unpinNoteFromSide, usePinnedPanelStore } from "../../store/pinned-panel";
 import { useProjectStore } from "../../store/projects";
@@ -29,7 +31,11 @@ import { RenameInput } from "../sidebar/RenameInput";
 
 type MenuState = { x: number; y: number; items: ContextMenuItem[] } | null;
 
-export function NoteListPanel() {
+/**
+ * The notes list for the selected grouping, with search and New note. Single
+ * instance: search, selection and sort are global, as they were in the center.
+ */
+export function NotesTool() {
   const { selectedGrouping, openNote } = useUIStore();
   const {
     notes,
@@ -45,7 +51,6 @@ export function NoteListPanel() {
   } = useNoteStore();
   const { items: trashItems, removeFromTrash, permanentlyDelete, addToTrash } = useTrashStore();
   const showArchivedNotes = useSettingsStore((s) => s.settings.showArchivedNotes);
-  const enableProjects = useSettingsStore((s) => s.settings.enableProjects);
   const projects = useProjectStore((s) => s.projects);
   const [menu, setMenu] = useState<MenuState>(null);
   // A query belongs to the list you typed it in. Archive and Trash start unfiltered.
@@ -65,13 +70,12 @@ export function NoteListPanel() {
     const vaultFolderPaths = folderPathsInVault(knownFolderPaths, vault.path);
     const tree = buildTree(notes, vault.path, vaultFolderPaths);
     const folders = getAllFolderPaths(tree, vault.path);
-    if (!enableProjects) return folders;
     return moveDestinations(
       folders,
       projects.filter((project) => project.vaultId === vault.id),
       vault.path,
     );
-  }, [enableProjects, knownFolderPaths, notes, projects, vault]);
+  }, [knownFolderPaths, notes, projects, vault]);
 
   const listed = useMemo(
     () =>
@@ -203,8 +207,7 @@ export function NoteListPanel() {
             onClick: () => handleMoveNote(note, f.path),
           })),
         },
-        ...(enableProjects &&
-        projectForPath(note.filePath, projects) &&
+        ...(projectForPath(note.filePath, projects) &&
         projectForPath(note.filePath, projects)?.mainPageId !== note.id
           ? [
               {
@@ -309,10 +312,7 @@ export function NoteListPanel() {
   // Trash view
   if (selectedGrouping.type === "trash") {
     return (
-      <div
-        className="flex flex-col border-r border-base-300"
-        style={{ width: "100%", height: "100%", minWidth: 0 }}
-      >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b border-base-300 px-2 py-2">
           <span className="text-sm font-semibold">Trash</span>
           <span className="text-xs opacity-40">{visibleTrash.length}</span>
@@ -374,10 +374,7 @@ export function NoteListPanel() {
   }
 
   return (
-    <div
-      className="flex flex-col border-r border-base-300"
-      style={{ width: "100%", height: "100%", minWidth: 0 }}
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Toolbar */}
       <div className="flex items-center gap-1 border-b border-base-300 px-2 py-2">
         <NoteSearch value={search} onChange={setSearch} />
@@ -537,3 +534,13 @@ function NoteSearch({ value, onChange }: { value: string; onChange: (value: stri
     />
   );
 }
+
+export const notesTool: ToolDefinition = {
+  id: NOTES_TOOL,
+  label: "Notes",
+  render: () => (
+    <Dock.Tab title="Notes">
+      <NotesTool />
+    </Dock.Tab>
+  ),
+};

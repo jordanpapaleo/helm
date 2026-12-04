@@ -33,6 +33,15 @@ describe("normalizeSettings", () => {
     expect(loaded).toEqual({ ...DEFAULT_SETTINGS, fontSize: 18 });
   });
 
+  it("drops a saved enableProjects; Projects are always on", () => {
+    for (const enableProjects of [false, true]) {
+      const loaded = normalizeSettings({ enableProjects, fontSize: 18 });
+      expect(loaded).not.toHaveProperty("enableProjects");
+      expect(loaded).toEqual({ ...DEFAULT_SETTINGS, fontSize: 18 });
+    }
+    expect(DEFAULT_SETTINGS).not.toHaveProperty("enableProjects");
+  });
+
   it("applies the font as a note-text custom property", () => {
     applySettings({ ...DEFAULT_SETTINGS, noteFont: "mono" });
     expect(document.documentElement.style.getPropertyValue("--editor-font-family")).toBe(

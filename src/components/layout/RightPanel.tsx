@@ -1,25 +1,15 @@
-import { Dock, type ToolConfig, toolsFor } from "@jordanpapaleo/voltron-ui";
+import { Dock, toolsFor } from "@jordanpapaleo/voltron-ui";
 import { chatTool } from "@jordanpapaleo/voltron-ui/chat";
 import { terminalTool } from "@jordanpapaleo/voltron-ui/terminal";
 import { useMemo } from "react";
 import { chatBackend, chatStore } from "../../lib/chat";
 import { terminalBackend } from "../../lib/terminal";
+import { HELM_TOOL_CONFIG } from "../../store/left-dock";
 import { useNoteStore } from "../../store/notes";
-import {
-  CHAT_TOOL,
-  helmRightDock,
-  NOTE_TOOL,
-  noteIdOf,
-  TERMINAL_TOOL,
-} from "../../store/right-dock";
+import { CHAT_TOOL, helmRightDock, NOTE_TOOL, noteIdOf } from "../../store/right-dock";
 import { reportError } from "../../store/toast";
 import { useUIStore } from "../../store/ui";
 import { PinnedNoteView } from "./PinnedNoteView";
-
-/** Which tools may go in which region, in "+" order. Notes come from Pin to side, not "+". */
-export const HELM_TOOL_CONFIG: ToolConfig = {
-  right: [CHAT_TOOL, TERMINAL_TOOL],
-};
 
 /**
  * Right panel: a Voltron Dock. Pinned notes are Note tabs (closing one

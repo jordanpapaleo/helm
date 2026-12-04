@@ -8,14 +8,15 @@ import { parseNote } from "../../lib/note-parser";
 import type { Project } from "../../lib/projects";
 import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { tauriCommands } from "../../lib/tauri-commands";
+import { reloadHelmLeftDock } from "../../store/left-dock";
 import { useNoteStore } from "../../store/notes";
 import { useProjectStore } from "../../store/projects";
 import { useSettingsStore } from "../../store/settings";
 import { useTrashStore } from "../../store/trash";
 import { useUIStore } from "../../store/ui";
 import type { Note, VaultConfig } from "../../types/note";
-import { LeftColumn } from "./LeftColumn";
-import { NoteListPanel } from "./NoteListPanel";
+import { useFolderEditStore } from "./folder-actions";
+import { LeftPanel } from "./LeftPanel";
 
 vi.mock("../../lib/tauri-commands", () => ({
   tauriCommands: {
@@ -116,6 +117,9 @@ function dropOn(id: string, dataTransfer: ReturnType<typeof createDragData>) {
 
 describe("dragging a note onto a folder or tag", () => {
   beforeEach(() => {
+    localStorage.clear();
+    reloadHelmLeftDock();
+    useFolderEditStore.setState({ newFolderParent: null, renamingFolderPath: null });
     clearNoteDrag();
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -143,14 +147,51 @@ describe("dragging a note onto a folder or tag", () => {
     });
   });
 
+  /** The whole left dock: Notes, All Notes, Vaults and Tags are separate windows. */
   function renderPanes() {
-    render(
-      <>
-        <LeftColumn />
-        <NoteListPanel />
-      </>,
-    );
+    render(<LeftPanel />);
   }
+
+  /** The dock window (tab body) an element renders in. */
+  function windowOf(element: Element): string | null {
+    return element.closest("[data-vt-dock-tab]")?.getAttribute("data-vt-dock-tab") ?? null;
+  }
+
+  it("drags from the Notes window onto a folder, a vault and a tag in other windows", async () => {
+    renderPanes();
+    const handle = screen.getByRole("button", { name: /Beta/ });
+    expect(windowOf(handle)).toBe("notes");
+    expect(windowOf(dropTarget("folder:/vault/inbox"))).toBe("all-notes");
+    expect(windowOf(dropTarget("folder:/vault"))).toBe("vaults");
+    expect(windowOf(dropTarget("tag:work"))).toBe("tags");
+
+    // Folder in All Notes.
+    dropOn("folder:/vault/inbox", dragNote(/Alpha/));
+    await waitFor(() =>
+      expect(tauriCommands.renameNote).toHaveBeenCalledWith(
+        "/vault/note.md",
+        "/vault/inbox/note.md",
+      ),
+    );
+    clearNoteDrag();
+
+    // The active vault in Vaults: back to the vault root.
+    dropOn("folder:/vault", dragNote(/Beta/));
+    await waitFor(() =>
+      expect(tauriCommands.renameNote).toHaveBeenCalledWith(
+        "/vault/inbox/beta.md",
+        "/vault/beta.md",
+      ),
+    );
+    clearNoteDrag();
+
+    // A tag in Tags.
+    dropOn("tag:work", dragNote(/Alpha/));
+    await waitFor(() => expect(tauriCommands.writeNote).toHaveBeenCalled());
+    const alpha = useNoteStore.getState().notes.find((note) => note.id === "alpha");
+    expect(alpha?.frontmatter.tags).toEqual(["work"]);
+    expect(alpha?.content).toBe("Keep this body");
+  });
 
   it("lets the webview receive the drag instead of the native file-drop handler", () => {
     expect(tauriConfig.app.windows[0]?.dragDropEnabled).toBe(false);
@@ -301,7 +342,7 @@ describe("dragging a note onto a folder or tag", () => {
       vaultPath: "/vault",
     };
     useProjectStore.setState({ projects: [kitchen] });
-    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, enableProjects: true } });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
     renderPanes();
 
     fireEvent.click(screen.getByRole("button", { name: "Expand Kitchen" }));

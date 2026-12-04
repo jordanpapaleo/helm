@@ -53,7 +53,6 @@ function renderSidebar(
       folderPaths={["/vault/kitchen", "/vault/kitchen/samples"]}
       onOpenProject={vi.fn()}
       onOpenFolder={vi.fn()}
-      onCreate={vi.fn()}
       onCreateSectionNote={onCreateSectionNote}
       onDropNote={vi.fn()}
       onContextMenu={vi.fn()}
@@ -115,13 +114,5 @@ describe("ProjectsSidebar section notes", () => {
     fireEvent.keyDown(bugs, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Blank" }));
     expect(onCreateSectionNote).toHaveBeenLastCalledWith("/vault/kitchen/bugs", null);
-  });
-
-  it("keeps New project as its own action", () => {
-    const onCreate = vi.fn();
-    renderSidebar(vi.fn(), { onCreate });
-    fireEvent.click(screen.getByRole("button", { name: "New project" }));
-    expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

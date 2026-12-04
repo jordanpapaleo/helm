@@ -2,56 +2,34 @@ import {
   AppFrame,
   Main,
   Pane,
-  PanelSeparator,
   PaneWorkspace,
+  SettingsButton,
   SidePanel,
   usePanelLayout,
 } from "@jordanpapaleo/voltron-ui";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { installEditorShortcutListener } from "../../lib/editor-shortcuts";
-import { helmLayout, helmPanes, NOTE_LIST_BOUNDS, useNoteListWidth } from "../../store/layout";
+import { helmLayout, helmPanes } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
 import { useUIStore, type View } from "../../store/ui";
 import { DuplicateIdsAlert } from "../DuplicateIdsAlert";
+import { LeftPanel } from "../left/LeftPanel";
 import { QuickOpen } from "../QuickOpen";
 import { SettingsModal } from "../settings/SettingsModal";
 import { GlobalNewNoteMenu } from "../sidebar/NewNoteMenu";
 import { AppToolbar } from "./AppToolbar";
 import { CollapsedSidebar } from "./CollapsedSidebar";
-import { LeftColumn } from "./LeftColumn";
 import { MainPanel } from "./MainPanel";
-import { NoteListPanel } from "./NoteListPanel";
 import { RightPanel } from "./RightPanel";
-
-/** Below this window width both side panels hide (Voltron's shared rule). */
-export const NARROW_WIDTH = 900;
 
 const SKIPPED_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
-/** The Notes view's note list: a resizable column at the start of the main area. */
-function NoteListColumn() {
-  const { width, resize } = useNoteListWidth();
-  const [preview, setPreview] = useState<number | null>(null);
-  const shown = preview ?? width;
-  return (
-    <>
-      <div style={{ width: shown }} className="min-h-0 shrink-0 overflow-hidden">
-        <NoteListPanel />
-      </div>
-      <PanelSeparator
-        label="Resize note list"
-        width={shown}
-        bounds={NOTE_LIST_BOUNDS}
-        onPreview={setPreview}
-        onCommit={resize}
-      />
-    </>
-  );
-}
-
-/** Pane titles match the view names in the nav. */
+/**
+ * Pane titles match the view names in the nav. The Notes view is the open
+ * note; its list is the left dock's Notes window.
+ */
 const VIEW_TITLES: Record<View, string> = {
-  notes: "Notes",
+  notes: "Note",
   dashboard: "Dashboard",
   eisenhower: "Eisenhower",
   kanban: "Kanban",
@@ -95,12 +73,16 @@ export function AppShell() {
   }, [goBack, goForward]);
 
   return (
-    <AppFrame collapseBelow={NARROW_WIDTH}>
+    <AppFrame>
       <AppToolbar />
       <DuplicateIdsAlert />
       <AppFrame.Body>
-        <SidePanel {...layout.panel("left")} collapsed={<CollapsedSidebar />}>
-          <LeftColumn />
+        <SidePanel
+          {...layout.panel("left")}
+          collapsed={<CollapsedSidebar />}
+          footer={<SettingsButton onClick={() => setSettingsOpen(true)} />}
+        >
+          <LeftPanel />
         </SidePanel>
         <Main className="p-1">
           <PaneWorkspace layout={helmPanes}>
@@ -110,7 +92,6 @@ export function AppShell() {
                 context={activeView === "notes" ? noteTitle : undefined}
               >
                 <div className="flex min-h-0 min-w-0 flex-1">
-                  {activeView === "notes" && <NoteListColumn />}
                   <MainPanel />
                 </div>
               </Pane>

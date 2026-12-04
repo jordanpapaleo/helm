@@ -15,7 +15,7 @@ import { useToastStore } from "../../store/toast";
 import { useTrashStore } from "../../store/trash";
 import { useUIStore } from "../../store/ui";
 import type { Note, VaultConfig } from "../../types/note";
-import { NoteListPanel } from "./NoteListPanel";
+import { NotesTool } from "./NotesTool";
 
 // Tauri file I/O is mocked; these tests exercise the note-list UI + store wiring.
 vi.mock("../../lib/tauri-commands", () => ({
@@ -72,14 +72,14 @@ function resetStores(note: Note) {
   useTrashStore.setState({ items: [] });
 }
 
-describe("NoteListPanel — Mark Unmanaged", () => {
+describe("NotesTool — Mark Unmanaged", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("clears state/urgent/important/blocked when marking a note unmanaged", async () => {
     resetStores(makeNote());
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.contextMenu(screen.getByText("Note"));
     fireEvent.click(screen.getByText("Mark Unmanaged"));
@@ -98,7 +98,7 @@ describe("NoteListPanel — Mark Unmanaged", () => {
     resetStores(
       makeNote({ unmanaged: true, state: "", urgent: false, important: false, blocked: false }),
     );
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.contextMenu(screen.getByText("Note"));
     fireEvent.click(screen.getByText("Mark Managed"));
@@ -112,7 +112,7 @@ describe("NoteListPanel — Mark Unmanaged", () => {
 
   it("leaves the workflow fields alone when toggling lock", async () => {
     resetStores(makeNote());
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.contextMenu(screen.getByText("Note"));
     fireEvent.click(screen.getByText("Lock"));
@@ -128,7 +128,7 @@ describe("NoteListPanel — Mark Unmanaged", () => {
   });
 });
 
-describe("NoteListPanel — sorting by last modified", () => {
+describe("NotesTool — sorting by last modified", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -156,7 +156,7 @@ describe("NoteListPanel — sorting by last modified", () => {
       note("c", "Evening", "2026-07-31T18:23:05Z"),
       note("d", "Yesterday", "2026-07-30T23:59:59Z"),
     ]);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     const titles = screen.getAllByText(/Morning|Legacy midday|Evening|Yesterday/);
     expect(titles.map((t) => t.textContent)).toEqual([
@@ -172,7 +172,7 @@ describe("NoteListPanel — sorting by last modified", () => {
       note("a", "Newest", "2026-07-31T18:23:05Z"),
       note("b", "Pinned old", "2026-07-01", true),
     ]);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     const titles = screen.getAllByText(/Newest|Pinned old/);
     expect(titles.map((t) => t.textContent)).toEqual(["Pinned old", "Newest"]);
@@ -180,14 +180,14 @@ describe("NoteListPanel — sorting by last modified", () => {
 
   it("shows only the day in the list row, with the full stamp as a tooltip", () => {
     setNotes([note("a", "Evening", "2026-07-31T18:23:05Z")]);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     const stamp = screen.getByTitle("2026-07-31T18:23:05Z");
     expect(stamp.textContent).toBe("2026-07-31");
   });
 });
 
-describe("NoteListPanel — archive", () => {
+describe("NotesTool — archive", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
@@ -234,7 +234,7 @@ describe("NoteListPanel — archive", () => {
 
   it("hides archived notes from the list until search finds them", () => {
     twoNotes(false);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     expect(screen.getByText("Current")).toBeInTheDocument();
     expect(screen.queryByText("Old")).not.toBeInTheDocument();
 
@@ -247,7 +247,7 @@ describe("NoteListPanel — archive", () => {
   it("opens an archived note from the archive list and finds it by body text", () => {
     twoNotes(false);
     useUIStore.setState({ selectedGrouping: { type: "archive", id: null }, activeView: "notes" });
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     expect(screen.queryByText("Current")).not.toBeInTheDocument();
     expect(screen.getByText("Old")).toBeInTheDocument();
 
@@ -268,7 +268,7 @@ describe("NoteListPanel — archive", () => {
     useTrashStore.setState({
       items: [{ note: deleted, deletedAt: "2026-04-01T00:00:00.000Z" }],
     });
-    const view = render(<NoteListPanel />);
+    const view = render(<NotesTool />);
     expect(screen.queryByText("Gone")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "discarded" } });
@@ -279,7 +279,7 @@ describe("NoteListPanel — archive", () => {
 
     view.unmount();
     useUIStore.setState({ selectedGrouping: { type: "trash", id: null }, activeView: "notes" });
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.click(screen.getByText("Gone"));
     expect(useNoteStore.getState().selectedNoteId).toBe("gone");
 
@@ -306,7 +306,7 @@ describe("NoteListPanel — archive", () => {
     });
     useUIStore.setState({ selectedGrouping: { type: "trash", id: null }, activeView: "notes" });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
 
@@ -318,14 +318,14 @@ describe("NoteListPanel — archive", () => {
 
   it("shows archived notes with a mark when the setting is on", () => {
     twoNotes(true);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     expect(screen.getByText("Old")).toBeInTheDocument();
     expect(screen.getByText("Archived")).toBeInTheDocument();
   });
 
   it("archives in place from the context menu", async () => {
     twoNotes(false);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByText("Current"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
 
@@ -348,7 +348,7 @@ describe("NoteListPanel — archive", () => {
 
   it("unarchives without clearing previous metadata", async () => {
     twoNotes(true);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByText("Old"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Unarchive" }));
 
@@ -366,7 +366,7 @@ describe("NoteListPanel — archive", () => {
   it("withholds Archive and Delete on a locked note", () => {
     const locked = makeNote({ title: "Locked", locked: true });
     resetStores(locked);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByText("Locked"));
     expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
@@ -378,14 +378,14 @@ describe("NoteListPanel — archive", () => {
 
   it("still offers Delete on an unlocked note", () => {
     resetStores(makeNote({ title: "Open" }));
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByText("Open"));
     expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Archive" })).toBeInTheDocument();
   });
 });
 
-describe("NoteListPanel — new note menu", () => {
+describe("NotesTool — new note menu", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -393,7 +393,7 @@ describe("NoteListPanel — new note menu", () => {
   it("creates a blank note in the selected folder, unchanged from the previous defaults", async () => {
     resetStores(makeNote());
     useUIStore.setState({ selectedGrouping: { type: "folder", id: "/vault/inbox" } });
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.click(screen.getByRole("button", { name: "New note" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Blank" }));
@@ -425,7 +425,7 @@ describe("NoteListPanel — new note menu", () => {
       vaultId: "v-other",
     };
     resetStores(stored);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.click(screen.getByRole("button", { name: "New note" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Bug report" }));
@@ -450,7 +450,7 @@ describe("NoteListPanel — new note menu", () => {
   it("adds the selected tag when creating a blank note from a tag grouping", async () => {
     resetStores(makeNote());
     useUIStore.setState({ selectedGrouping: { type: "tag", id: "work" } });
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     fireEvent.click(screen.getByRole("button", { name: "New note" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Blank" }));
@@ -463,7 +463,7 @@ describe("NoteListPanel — new note menu", () => {
   });
 });
 
-describe("NoteListPanel — category move", () => {
+describe("NotesTool — category move", () => {
   it("renames the file and leaves workflow fields alone", async () => {
     vi.clearAllMocks();
     const kitchen: Project = {
@@ -502,10 +502,10 @@ describe("NoteListPanel — category move", () => {
       knownFolderPaths: [],
     });
     useProjectStore.setState({ projects: [kitchen] });
-    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, enableProjects: true } });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
     useUIStore.setState({ selectedGrouping: { type: "all", id: null } });
 
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Skylight/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to category" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Features" }));
@@ -526,7 +526,7 @@ describe("NoteListPanel — category move", () => {
   });
 });
 
-describe("NoteListPanel — move into a project", () => {
+describe("NotesTool — move into a project", () => {
   it("lists the project in Move to and renames the file without changing the note", async () => {
     vi.clearAllMocks();
     const kitchen: Project = {
@@ -571,10 +571,10 @@ describe("NoteListPanel — move into a project", () => {
       knownFolderPaths: [],
     });
     useProjectStore.setState({ projects: [kitchen] });
-    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, enableProjects: true } });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
     useUIStore.setState({ selectedGrouping: { type: "all", id: null } });
 
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Skylight/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to…" }));
 
@@ -599,7 +599,7 @@ describe("NoteListPanel — move into a project", () => {
   });
 });
 
-describe("NoteListPanel — note menu actions", () => {
+describe("NotesTool — note menu actions", () => {
   const exportNote = vi.fn();
   let releaseExport: (() => void) | undefined;
 
@@ -644,7 +644,7 @@ describe("NoteListPanel — note menu actions", () => {
   });
 
   it("lists the new actions with the rest of the note menu", () => {
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     openFromKeyboard();
     const labels = screen
       .getAllByRole("menuitem")
@@ -667,7 +667,7 @@ describe("NoteListPanel — note menu actions", () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     installClipboard(writeText);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     await activate(user, "Copy file path");
 
@@ -678,7 +678,7 @@ describe("NoteListPanel — note menu actions", () => {
   it("reports a clipboard failure", async () => {
     const user = userEvent.setup();
     installClipboard(vi.fn().mockRejectedValue(new Error("denied")));
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     await activate(user, "Copy file path");
 
@@ -689,7 +689,7 @@ describe("NoteListPanel — note menu actions", () => {
 
   it("exports that note through the existing PDF export", async () => {
     const user = userEvent.setup();
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     await activate(user, "Export as PDF");
 
@@ -701,7 +701,7 @@ describe("NoteListPanel — note menu actions", () => {
     const user = userEvent.setup();
     const note = makeNote({ pinned: true });
     resetStores(note);
-    render(<NoteListPanel />);
+    render(<NotesTool />);
 
     await activate(user, "Add to Right panel");
 
@@ -714,7 +714,7 @@ describe("NoteListPanel — note menu actions", () => {
   it("unpins a note that is already in the right panel", async () => {
     const user = userEvent.setup();
     usePinnedPanelStore.setState({ noteIds: ["01JPMXYZ123"], activeId: "01JPMXYZ123" });
-    render(<NoteListPanel />);
+    render(<NotesTool />);
     openFromKeyboard();
 
     expect(screen.getByRole("menuitem", { name: "Unpin from Right panel" })).toBeInTheDocument();

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 export type ContextMenuItem =
   | { kind: "action"; label: string; danger?: boolean; onClick: () => void }
@@ -143,7 +144,8 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
     setSubmenuFlipped(window.innerWidth - rect.right < 164);
   }, [x, y]);
 
-  return (
+  // On document.body so a menu opened in one dock window is not clipped or covered by the next.
+  return createPortal(
     <div
       ref={ref}
       role="menu"
@@ -250,6 +252,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
           </button>
         );
       })}
-    </div>
+    </div>,
+    document.body,
   );
 }

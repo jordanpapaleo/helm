@@ -95,15 +95,16 @@ The editor respects the user's typography settings (note font, font size, line h
 
 ### Sidebar
 
-The left column provides navigation and filtering:
+The left panel is a dock of windows, stacked top to bottom by default. Each window is a tool: close one with its ×, bring it back with **+**, drag it beside or into another window, or drag the separators between them. The header window is fixed:
 
-- **Views nav**: Links to Dashboard, Eisenhower, Kanban, and Graph
-- **Vaults**: Add, remove, and select vaults; folders, tags, Archive, and Trash show for the selected vault
-- **Folders**: Create, rename, and delete folders; New Note Here; drag a note onto a folder to move it
-- **Tag tree**: Hierarchical tag view with counts; click a tag to filter notes; drag a note onto a tag to add it
-- **All Notes, Archive, Trash**: Groupings above the note list
-- **Note list**: The filtered notes, pinned first, then most recently updated, with a search box that matches title, tags, and body
-- **Settings**: Typography, themes, general preferences, sync, and tools
+- **Header**: ⚓ Helm, and **Leave project** while inside a project. It fits its content and can't be closed, moved, or dropped onto.
+- **Views**: Dashboard, Eisenhower, Kanban, and Link
+- **Vaults**: Add, remove, and select vaults; drag a note onto the active vault to move it to the vault root
+- **Projects**: The active vault's projects and their sections; **New project** (+) in the window header creates one
+- **All Notes**: All Notes, the folder tree (**New folder** in the window header; create, rename, delete, New Note Here; drag a note onto a folder to move it), then Archive and Trash
+- **Tags**: Hierarchical tag view with counts; click a tag to filter notes; drag a note onto a tag to add it
+- **Notes**: The filtered notes, pinned first, then most recently updated, with a search box that matches title, tags, and body, and New note. Choosing a vault, folder, tag, Archive, or Trash focuses this window, or adds it back if it was closed.
+- **Settings**: The gear in the panel's footer (always there, below the windows): typography, themes, general preferences, sync, and tools
 
 ### Dashboard
 
@@ -194,7 +195,7 @@ User preferences accessible from the sidebar:
 
 - **Themes**: Card grid to select any of the 15 themes
 
-- **General**: Preference toggles, including **Show archived notes** and **Enable Projects** (both off by default, persisted in localStorage)
+- **General**: Preference toggles, including **Show archived notes** (off by default, persisted in localStorage)
 
 - **Sync**: Optional per-vault Git remote. Off by default, so a vault with no sync settings behaves as before. Connect shows the files that will be uploaded, then Helm can pull on startup and push after local checkpoints. Sync now, Pull, and Push are also on each connected vault in the sidebar. Conflicts keep the local notes and need attention. Sync does not force-push, reset the worktree, or delete untracked files. Replacing the remote or the local copy is a separate recovery action ([#48](https://github.com/jordanpapaleo/helm/issues/48)). Time Machine snapshots in `.helm-history/` stay on this machine.
 
@@ -240,7 +241,7 @@ Locked templates can still be used. Notes in Trash are not listed. With no templ
 
 ### Projects
 
-Projects are off until **Settings → General → Enable Projects**. Turning the setting off hides project navigation and scoped boards. It does not delete or move project files, and turning it back on restores them.
+Projects are always on. The left panel's **Projects** window lists them. (An older **Enable Projects** setting is ignored and dropped on load.)
 
 A project is a folder with `helm-project.json` at its root. The file holds a stable project id and the id of the main page. The folder name is only a label. Clicking a project opens that main page. Expanding it shows the same four folders for every project: Thinking, Features, Bugs, and Context / Docs. Each of those rows has a `+` button. It opens the same Blank / template menu as New Note and creates the note in that section.
 
@@ -345,7 +346,8 @@ src/
       WikiLink.ts           # TipTap extension for [[wiki links]]
     layout/
       MainPanel.tsx         # Editor + property panel
-      LeftColumn.tsx        # Sidebar (search, views, tags, note list)
+    left/
+      LeftPanel.tsx         # Left dock: Header, Views, Vaults, Projects, All Notes, Tags, Notes tools
     QuickOpen.tsx           # ⌘P Go to Note palette (main window only)
     settings/
       SettingsModal.tsx     # Typography, theme, and Git sync controls
@@ -442,11 +444,11 @@ All data stays on your device; Helm is fully offline-capable.
 
 ## Workspace panels
 
-A persistent toolbar provides Back/Forward navigation and independent left/right panel toggles in every view. On macOS, it shares the native title bar with the window controls; its empty space can be dragged to move the window. The left panel toggle sits before Back/Forward, and the right panel toggle sits at the far right. Controls use quiet hover feedback without a selected background. The left area includes navigation and, in Notes (including Trash), the note list. Closing the left panel collapses that area to the icon nav for Dashboard, Eisenhower, Kanban, and Link. Those icons still switch views, and opening the panel restores the full sidebar and note list. The right panel is an empty extension region. Settings stays on the collapsed nav and in the native menu.
+A persistent toolbar provides Back/Forward navigation and independent left/right panel toggles in every view. On macOS, it shares the native title bar with the window controls; its empty space can be dragged to move the window. The left panel toggle sits before Back/Forward, and the right panel toggle sits at the far right. Controls use quiet hover feedback without a selected background. The left panel holds navigation and the note list (see Sidebar). Closing it collapses that area to the icon nav for Dashboard, Eisenhower, Kanban, Link, and Notes. A view icon switches the view and reopens the panel on its Views window; Notes reopens it on the Notes window. The right panel is an empty extension region. Settings is the gear in the left panel's footer, the bottom of the collapsed nav, and the native menu.
 
 Drag the vertical separators to resize each column, or focus a separator and use Left/Right arrows for 10px steps. Panel visibility and completed width changes persist across restarts. Hiding panels preserves the center editor and its pending edits.
 
-At narrow widths Helm reduces panels to their minimum widths, then temporarily hides the right panel followed by an open left area to reserve 320px for the center. A left panel the user closed stays the icon nav. Explicitly opening either side gives that side priority. Growing the window restores the requested layout and remembered widths.
+At narrow widths Helm reduces panels toward their minimum widths to keep 320px for the center as far as the window allows. Panels never close or hide on their own; only the user opens and closes them. A left panel the user closed stays the icon nav.
 
 ## Right-panel tools
 

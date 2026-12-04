@@ -161,9 +161,7 @@ export function folderDisplayName(
   folderPath: string,
   folderName: string,
   projects: Project[],
-  enabled: boolean,
 ): string {
-  if (!enabled) return folderName;
   const parent = folderPath.split("/").slice(0, -1).join("/");
   if (!projects.some((project) => normalizePath(project.rootPath) === normalizePath(parent))) {
     return folderName;

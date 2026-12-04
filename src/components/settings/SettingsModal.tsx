@@ -173,11 +173,6 @@ function GeneralTab() {
         onChange={(v) => updateSettings({ showArchivedNotes: v })}
       />
       <SettingToggle
-        label="Enable Projects"
-        checked={settings.enableProjects}
-        onChange={(v) => updateSettings({ enableProjects: v })}
-      />
-      <SettingToggle
         label="Default to Markdown view"
         checked={settings.defaultNoteView === "markdown"}
         onChange={(v) => updateSettings({ defaultNoteView: v ? "markdown" : "editor" })}

@@ -209,24 +209,34 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 5. Sidebar and layout
 
-`src/components/layout/LeftColumn.tsx`, `NoteListPanel.tsx`, `AppShell.tsx`, `AppToolbar.tsx`, `CollapsedSidebar.tsx`, `RightPanel.tsx`, `src/components/QuickOpen.tsx`, `src/lib/note-list.ts`, `src/lib/quick-open.ts`, `src/store/ui.ts`, `src/store/layout.ts`. Frame, side panels, toolbar, rail and separators come from Voltron UI (`@jordanpapaleo/voltron-ui`).
+`src/components/left/*` (`LeftPanel.tsx` and one file per tool: `HeaderTool`, `ViewsTool`, `VaultsTool`, `ProjectsTool`, `AllNotesTool`, `TagsTool`, `NotesTool`; shared `folder-actions.tsx`, `sidebar-scope.ts`), `src/store/left-dock.ts`, `src/components/layout/AppShell.tsx`, `AppToolbar.tsx`, `CollapsedSidebar.tsx`, `RightPanel.tsx`, `src/components/QuickOpen.tsx`, `src/lib/note-list.ts`, `src/lib/quick-open.ts`, `src/store/ui.ts`, `src/store/layout.ts`. Frame, side panels, docks, toolbar, rail and separators come from Voltron UI (`@jordanpapaleo/voltron-ui`).
 
-- **Views nav** — Dashboard, Eisenhower, Kanban, Link (graph); also on the collapsed icon rail.
-- **Vaults** — add, remove (confirm; disk untouched), select.
+- **Left dock** — `LeftPanel.tsx`, `src/store/left-dock.ts`; Voltron UI `Dock` (the same component as the right panel), `compact`
+  - Default: windows stacked top to bottom (`stackLayout`, one column split): Header, Views, Vaults, Projects, All Notes, Tags, Notes. The header sizes to its content (a locked window at the edge of the stack); the rest share the height by seeded ratios, Views small and Notes largest. Every separator between unlocked windows drags; none borders the header.
+  - Each window is a tool listed in `HELM_TOOL_CONFIG.left`; every tool is single-instance. A single-tab stacked window shows a compact label header (drag grip, title, the window's own actions, "+", Expand, Close). "+" re-adds any closed tool; windows move, split, merge and maximize like the right panel's.
+  - **Header** is locked (`locked: true` and `createDock({ locked })`): no tab strip, buttons or drop zone; it can't be closed, moved, split, merged or dropped onto, and is never in "+". A saved dock without it gets it back at the top.
+  - Saved in `helm.dock.left`. No saved dock means the default stack. A saved window of a tool Helm no longer offers is dropped on load (`dropUnknownTabs`). Tools added later don't appear in an existing saved dock until added with "+".
+  - The tools share state only through stores (`useFolderEditStore` holds the open new-folder field and the folder being renamed), so they work in any window arrangement.
+  - Context menus, New note menus and the New project dialog render on `document.body`, so a dock window can't clip or cover them.
+- **Header** — `HeaderTool.tsx`: ⚓ Helm; **Leave project** while the grouping is inside a project (see [Projects](#11-projects)). Content-sized: no fill or fixed height.
+- **Settings gear** — the left `SidePanel` footer (fixed below the dock, can't be closed) while the panel is open; the rail's `IconRail` footer while it is closed (`AppShell.tsx`, `CollapsedSidebar.tsx`).
+- **Views nav** — `ViewsTool.tsx`: Dashboard, Eisenhower, Kanban, Link (graph); keeps the note and grouping, so a project scope stays. Also on the collapsed icon rail.
+- **Vaults** — `VaultsTool.tsx`: add, remove (confirm; disk untouched), select.
   - Clicking the active vault deselects it and returns to All Notes.
   - Counts respect **Show archived notes**.
-  - Folders, Tags, Archive, and Trash render only while a vault is selected.
+  - All Notes, Projects and Tags show their content only while a vault exists (the active one, or the first).
   - **Sync all** shows only with more than one sync-enabled vault and none selected.
-- **Folders** — tree including empty folders; create, rename, delete, New Note Here, New Subfolder.
+- **Folders** — `AllNotesTool.tsx`: the All Notes window lists All Notes, the tree including empty folders, then Archive and Trash. There is no separate FOLDERS heading; **New folder** is in the All Notes window header (`Dock.Tab actions`, `NewFolderAction`). With no vault the window says "Add a vault to see its notes" and has no New folder. Create, rename, delete, New Note Here, New Subfolder.
   - Folder names are used raw (no slug).
   - The name field stays open if it blurs before a name is entered, so the click that opens it does not cancel the create. Escape cancels. Enter, or leaving the field with a name, creates the folder. Clicking New folder again closes an empty field and creates a folder when a name is already typed.
   - A trailing slash on the vault path still creates the folder and keeps it in the tree. A failed listing keeps that vault's folders and still applies the other vaults. A listing that started before the create finished does not remove the new folder.
   - Rename moves the selection with it; delete confirms and clears selection and contained projects.
-  - **Convert to Project** appears only with projects enabled, not at the vault root, and not overlapping a project.
-  - Project folders are left out of this tree when projects are enabled.
-- **Tags section** — hierarchical, recursive counts; hidden when empty; built from visible notes; Rename/Delete Tag in the context menu (see [Tags](#12-tags)).
+  - **Convert to Project** appears only off the vault root and not overlapping a project.
+  - Project folders are left out of this tree (they are under Projects).
+- **Tags** — `TagsTool.tsx`: hierarchical, recursive counts; "No tags" when empty, "Add a vault to see its tags" with no vault; built from visible notes; Rename/Delete Tag in the context menu (see [Tags](#12-tags)).
 - **All Notes, Archive, Trash** — see [Trash and archive](#15-trash-and-archive).
-- **Note list** — `notesForList`
+- **Note list** — `NotesTool.tsx` (the left dock's Notes window), `notesForList`
+  - Choosing a vault, All Notes, a folder, project folder, tag, Archive or Trash shows the Notes view and focuses the Notes window, or adds it back if it was closed (`revealNotesList`). A re-added Notes is its own window at the bottom of the stack (split below the last unlocked window, or into the empty window left after closing everything), never a tab over the window that was clicked.
   - Pinned notes always come first, then most recently updated (`byRecent`). There is no setting to turn this off. This is the only list that floats pinned notes: the Dashboard sorts by date and the boards by saved order.
   - Folder scope is a path prefix; tag scope matches the tag or a descendant.
   - Archived notes hidden unless the setting is on; a search also returns scoped archived and Trash matches, marked.
@@ -241,30 +251,31 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - ↑/↓ wrap, Enter or click opens, Escape or backdrop closes and restores focus; Tab stays in the dialog.
   - Opens through the same `openNote` as the note list; from Trash it switches to All Notes so the live note shows.
   - Main window only; the capture window has no palette.
-- **Note list context menu** — `NoteListPanel.tsx`
+- **Note list context menu** — `NotesTool.tsx`
   - Always: Pin/Unpin, Rename, Lock/Unlock, Mark Managed/Unmanaged, Copy path, Export PDF, Add to/Unpin from Right panel, Move to….
   - Mark Unmanaged clears `state`, `urgent`, `important`, `blocked`; Mark Managed only flips the flag.
-  - Move to category only with projects on, for a project member that is not the main page.
+  - Move to category only for a project member that is not the main page.
   - Archive and Delete are omitted for locked notes, and their handlers refuse.
 - **Drag a note onto a folder or tag** — `src/lib/note-drop.ts`, `note-drag.ts`, `NoteDropSurface.tsx`
+  - Works across dock windows: from the Notes window onto a folder in All Notes or Projects, the active vault in Vaults, or a tag in Tags. Each row listens on itself and the dragged id is kept in memory (`note-drag.ts`), so nothing depends on a shared parent element.
   - Folder drop renames the file into the folder after flushing pending saves; same folder is a no-op.
   - Tag drop appends the frontmatter tag only; refused for locked or sync-blocked notes; invalid or duplicate tag is a no-op.
   - Vault rows accept drops only when that vault is active.
 - **Back/Forward** — view + note + grouping history, max 100, duplicates skipped; ⌘←/⌘→ outside text inputs.
 - **Panels** — `AppShell.tsx`, `store/layout.ts`; Voltron UI `AppFrame`, `SidePanel`, `PanelSeparator`, `IconRail`
-  - Closed left panel collapses to the shared 52 px icon rail.
-  - The note list is a resizable column at the start of the main area, only in Notes; it stays when the left panel closes.
-  - Widths have minimums (nav 180, list 200–480, right 240) and no fixed maximum for the side panels: a side panel grows until the main area would drop below 320 px. Side panels persist in `helm.panels`, the list width in `helm.noteListWidth`; both carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
-  - Below 900 px window width both side panels hide; they return at their saved widths.
+  - Closed left panel collapses to the shared 52 px icon rail (only while closed). A rail view icon switches the view, reopens the panel and focuses the Views window if it is there; the rail's Notes icon reopens the panel on the Notes window, adding it back (as its own bottom window) if needed.
+  - Widths have minimums (nav 180, right 240) and no fixed maximum: a side panel grows until the main area would drop below 320 px. Side panels persist in `helm.panels` and carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.
+  - Panels never hide on their own: a narrow window clamps them but never closes or collapses one (no `collapseBelow`).
+  - The old center note-list column is gone; its saved width (`helm.noteListWidth`) is removed on load (`dropCenterNotesState`).
   - The right panel stays mounted while closed or hidden, so pinned notes and tools keep their state.
 - **Main pane** — `AppShell.tsx`, `store/layout.ts` (`helmPanes`, saved in `helm.panes`); Voltron UI `PaneWorkspace`, `Pane`
-  - The main area is a single pane titled after the view (Notes, Dashboard, Eisenhower, Kanban, Link); in Notes its context is the selected note's title.
+  - The main area is a single pane titled after the view (Note, Dashboard, Eisenhower, Kanban, Link); in the Notes view it holds the editor only, with the selected note's title as its context.
   - Pane actions (split, expand, close, move) are all disabled until Helm content supports several panes; the view and editor stay mounted across view changes.
 - **Right panel** — `RightPanel.tsx`, `src/store/right-dock.ts`, `src/store/pinned-panel.ts`; Voltron UI `Dock`
   - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools: Chat first (only while a vault is open, see §18), then Terminal; Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
   - Pinned notes are Note tabs (max 12, oldest dropped, persisted in `helm-pinned-panel`, still the source of truth). Pinning opens or focuses the note's tab; closing a Note tab (× "Unpin …") unpins it.
   - A saved tab whose tool no longer exists (the removed OpenAI/Claude Assistant tabs) is closed when the dock loads (`dropUnknownTabs` in `right-dock.ts`); the known tools are Note, Chat and Terminal. There is no wrench in the panel.
-  - "+" also offers **Terminal**, Voltron's shared tool (`tauri-plugin-voltron-terminal`): each tab is a login shell opened in the active vault's folder (the first vault when All Notes is showing); several may be open; closing the tab ends the shell. `HELM_TOOL_CONFIG` lists the right panel's tools.
+  - "+" also offers **Terminal**, Voltron's shared tool (`tauri-plugin-voltron-terminal`): each tab is a login shell opened in the active vault's folder (the first vault when All Notes is showing); several may be open; closing the tab ends the shell. `HELM_TOOL_CONFIG` (in `src/store/left-dock.ts`) lists each panel's tools.
   - Left/Right arrows move between tabs; an empty dock shows **Open a tool with +**. Tab content stays mounted while hidden or moved.
 
 ## 6. Note creation and templates
@@ -291,7 +302,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 - **Four columns** — Prepare, Doing, Maintain, Done (`NOTE_STATES`).
   - **Unmanaged notes never appear**, even with a matching state.
   - Archived notes hidden unless the setting is on.
-  - With projects on and a project folder selected, only that project's notes show and the title names the project.
+  - With a project folder selected, only that project's notes show and the title names the project.
 - **Drag and drop** — writes `state`, `kanbanOrder`, and `updated`; cancel restores the previous order; order persists via `kanbanOrder`.
 - **Column +** — Blank/template menu; new note gets that column's state, in the project root when scoped.
 - **Cards** — click opens the note; badges for blocked, archived, and up to 2 tags.
@@ -336,7 +347,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 `src/lib/projects.ts` (KEEP IN SYNC with `mcp-server/projects.ts`), `src/lib/project-actions.ts`, `src/lib/project-scope.ts`, `src/store/projects.ts`, `src/components/projects/*`.
 
-- **Opt-in** — off until **Enable Projects**; turning it off hides navigation and scoped boards without touching files.
+- **Always on** — there is no Enable Projects setting; a saved `enableProjects` is dropped on load (`normalizeSettings`).
 - **Identity** — a folder with `helm-project.json` (`id`, `name`, `mainPageId`, `status`, `repository`, `links`); the folder name is only a label.
   - Invalid metadata is ignored; unknown status reads as `active`.
   - Missing `links` reads as `[]`. A saved link needs a label and an http(s) URL. A value with no scheme, including `host:port`, is stored as https, and a git remote is stored as its https page. An unsupported scheme is dropped. `repository` is left as it was.
@@ -350,10 +361,10 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 - **No nested projects** — create and convert refuse overlap with an existing project.
 - **Create / Convert** — create makes a slug folder, the four folders, metadata, and the main page; convert adds missing folders and a main page without moving existing notes; refuses the vault root and existing metadata.
 - **Move to category / Move to…** — renames the file only; id, body, links, history, and workflow fields stay; name collisions get a `-2` suffix.
-- **Sidebar** — Projects section with categories and custom child folders; section + opens Blank/template; rename, new subfolder, delete via context menu; renaming the root folder updates the stored name.
+- **Sidebar** — the left dock's Projects window (`ProjectsTool.tsx`, `ProjectsSidebar.tsx`) with categories and custom child folders; its + (**New project**, in the window header via `Dock.Tab actions`, `NewProjectAction`) creates a project; section + opens Blank/template; rename, new subfolder, delete via context menu; renaming the root folder updates the stored name.
 - **Repository** — optional; http/https open as written; ssh/git/scp remotes open as https; anything else stays text with Edit. Custom links do not replace this field.
 - **Custom links** — on the project page, **Add link** shows Label and URL. Several links can be saved on the project (`links` in `helm-project.json`) and are still there after reload. Each saved link opens its URL. **Remove** drops that link and leaves the repository alone. A blank label, or a URL that is not http(s), a git remote, or a schemeless address (including host and port), is not saved.
-- **Leave project** — returns to the vault-wide Dashboard and clears the scope.
+- **Leave project** — in the locked header window while the grouping is inside a project; returns to the vault-wide Dashboard and clears the scope.
 
 ## 12. Tags
 
@@ -454,8 +465,8 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 - **Settings modal** — Voltron UI `SettingsDialog`: sections Typography, Themes, General, Sync, Models, Terminal listed on the left (arrow keys move), content on the right; Escape, × or backdrop closes; focus returns to the opener. Themes use the shared `ThemePicker` (light themes first); the catalog comes from Voltron UI. General toggles are shared `SettingToggle` switches.
 - **Typography** — note font (system, serif, mono), font size 12–24, line height 1.2–2.2, Restore Defaults; an unknown saved font is dropped.
 - **Themes** — 15 themes; light themes listed first; persisted in `helm-theme`; unknown id falls back to the first theme.
-- **General toggles** — Autocomplete wiki links, Auto-save on edit, Show note count on tags, Show archived notes (off), Enable Projects (off), Default note view.
-  - There is no pinned-notes toggle; pinned notes always float in the note list. On load, `normalizeSettings` drops any saved key that is not in `DEFAULT_SETTINGS`, including a stale `pinnedNotesFloat`.
+- **General toggles** — Autocomplete wiki links, Auto-save on edit, Show note count on tags, Show archived notes (off), Default note view.
+  - There is no pinned-notes toggle; pinned notes always float in the note list. There is no Enable Projects toggle; projects are always on. On load, `normalizeSettings` drops any saved key that is not in `DEFAULT_SETTINGS`, including a stale `pinnedNotesFloat` or `enableProjects`.
   - **Gap:** Show note count on tags is saved but nothing reads it; counts always show.
 - **Models** — the Chat tool's section (`toolSettingsSections` in `SettingsModal.tsx`): Voltron's `ModelsSection` for Helm.
   - Shows Claude Code's status (installed, signed in, version, path) and OpenAI (Codex) sign-in, with Recheck; model connections; the default model for new chats (saved by the Chat tool in `voltron.chat` localStorage).

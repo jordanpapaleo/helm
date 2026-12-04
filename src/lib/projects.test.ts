@@ -633,38 +633,19 @@ describe("scoped workflow notes", () => {
   ];
 
   it("limits a project folder to member notes and leaves All Notes global", () => {
-    const scoped = notesInProjectScope(
-      notes,
-      { type: "folder", id: "/vault/kitchen/features" },
-      [kitchen],
-      true,
-    );
+    const scoped = notesInProjectScope(notes, { type: "folder", id: "/vault/kitchen/features" }, [
+      kitchen,
+    ]);
     expect(scoped.project?.id).toBe(kitchen.id);
     expect(scoped.notes.map((item) => item.id)).toEqual(["in", "think"]);
 
-    const global = notesInProjectScope(notes, { type: "all", id: null }, [kitchen], true);
+    const global = notesInProjectScope(notes, { type: "all", id: null }, [kitchen]);
     expect(global.project).toBeNull();
     expect(global.notes).toHaveLength(3);
   });
 
-  it("keeps every note when Projects is off, even inside a project folder", () => {
-    const scoped = notesInProjectScope(
-      notes,
-      { type: "folder", id: "/vault/kitchen" },
-      [kitchen],
-      false,
-    );
-    expect(scoped.notes).toHaveLength(3);
-    expect(scoped.project).toBeNull();
-  });
-
   it("keeps unmanaged thinking notes out of the briefing and includes managed project work", () => {
-    const scoped = notesInProjectScope(
-      notes,
-      { type: "folder", id: "/vault/kitchen" },
-      [kitchen],
-      true,
-    );
+    const scoped = notesInProjectScope(notes, { type: "folder", id: "/vault/kitchen" }, [kitchen]);
     const briefing = buildBriefing(scoped.notes, "2026-04-02");
     expect(briefing.doing.map((item) => item.id)).toEqual(["in"]);
   });

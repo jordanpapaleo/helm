@@ -1,6 +1,10 @@
+import { groupIds } from "@jordanpapaleo/voltron-ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { helmLayout } from "../../store/layout";
+import { DEFAULT_SETTINGS, normalizeSettings } from "../../lib/settings";
+import { dropCenterNotesState, helmLayout } from "../../store/layout";
+import { helmLeftDock, reloadHelmLeftDock } from "../../store/left-dock";
+import { useSettingsStore } from "../../store/settings";
 import { useUIStore } from "../../store/ui";
 import { AppShell } from "./AppShell";
 
@@ -16,8 +20,7 @@ vi.mock("./MainPanel", async () => {
     },
   };
 });
-vi.mock("./LeftColumn", () => ({ LeftColumn: () => <div>Navigation</div> }));
-vi.mock("./NoteListPanel", () => ({ NoteListPanel: () => <div>Note list</div> }));
+vi.mock("../left/LeftPanel", () => ({ LeftPanel: () => <div>Navigation</div> }));
 vi.mock("../settings/SettingsModal", () => ({ SettingsModal: () => <div>Settings dialog</div> }));
 function setWidth(width: number) {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
@@ -27,6 +30,8 @@ function setWidth(width: number) {
 beforeEach(() => {
   setWidth(1600);
   localStorage.clear();
+  reloadHelmLeftDock();
+  useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
   helmLayout.setOpen("left", true);
   helmLayout.setOpen("right", false);
   useUIStore.setState({ activeView: "notes", settingsOpen: false });
@@ -59,49 +64,58 @@ it("hosts settings independently of hidden navigation", () => {
   expect(screen.queryByText("Navigation")).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeInTheDocument();
 });
-it("keeps the collapsed sidebar nav usable when the left panel is closed", () => {
+it("reopens the left panel from the rail and focuses that tool's window", () => {
   render(<AppShell />);
   expect(screen.getByText("Navigation")).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Sidebar" })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
   expect(screen.queryByText("Navigation")).not.toBeInTheDocument();
-  // The note list is part of the main area now, so it stays when navigation closes.
-  expect(screen.getByText("Note list")).toBeInTheDocument();
   expect(helmLayout.getState().left?.open).toBe(false);
+  const rail = screen.getByRole("navigation", { name: "Sidebar" });
 
-  fireEvent.click(screen.getByRole("button", { name: "Eisenhower" }));
+  fireEvent.click(within(rail).getByRole("button", { name: "Eisenhower" }));
   expect(useUIStore.getState().activeView).toBe("eisenhower");
-  expect(helmLayout.getState().left?.open).toBe(false);
-  expect(screen.getByRole("button", { name: "Eisenhower" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
+  expect(helmLayout.getState().left?.open).toBe(true);
+  expect(helmLeftDock.getState().layout.activeId).toBe("views");
   expect(screen.getByText("Navigation")).toBeInTheDocument();
-  expect(screen.queryByText("Note list")).not.toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Sidebar" })).not.toBeInTheDocument();
-  expect(useUIStore.getState().activeView).toBe("eisenhower");
 });
 
-it("shows the note list in the main area on Notes, with its own resize handle", () => {
+it("reopens on the Notes window from the rail, adding it back when it was closed", () => {
+  helmLeftDock.closeTab("notes");
+  helmLeftDock.activateGroup("tags");
+  render(<AppShell />);
+  fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  expect(helmLayout.getState().left?.open).toBe(true);
+  const tools = Object.values(helmLeftDock.getState().groups).flatMap((g) => g.tabs);
+  expect(tools.filter((tab) => tab.tool === "notes")).toHaveLength(1);
+  // Its own window at the bottom; Tags keeps only its own tab.
+  const state = helmLeftDock.getState();
+  const last = groupIds(state).at(-1) ?? "";
+  expect(state.groups[last]?.tabs.map((tab) => tab.tool)).toEqual(["notes"]);
+  expect(state.groups.tags?.tabs.map((tab) => tab.tool)).toEqual(["tags"]);
+});
+
+it("has no note list in the main area; the Notes view is the editor alone", () => {
   render(<AppShell />);
   const main = screen.getByRole("main");
-  const list = screen.getByText("Note list");
-  expect(main).toContainElement(list);
   expect(main).toContainElement(screen.getByRole("textbox", { name: "Editor" }));
-  expect(screen.getByRole("separator", { name: "Resize note list" })).toBeInTheDocument();
+  expect(screen.queryByRole("separator", { name: "Resize note list" })).not.toBeInTheDocument();
   expect(main).not.toContainElement(screen.getByText("Navigation"));
 });
 
-it("has no note list outside the Notes view, and keeps the editor mounted across views", () => {
+it("loads an old center Notes column and a saved enableProjects: false cleanly", () => {
+  localStorage.setItem("helm.noteListWidth", "350");
+  dropCenterNotesState();
+  useSettingsStore.setState({
+    settings: normalizeSettings({ ...DEFAULT_SETTINGS, enableProjects: false }),
+  });
   render(<AppShell />);
-  act(() => useUIStore.setState({ activeView: "kanban" }));
-  expect(screen.queryByText("Note list")).not.toBeInTheDocument();
-  expect(screen.queryByRole("separator", { name: "Resize note list" })).not.toBeInTheDocument();
-  act(() => useUIStore.setState({ activeView: "notes" }));
-  expect(mounts).toBe(1);
+  expect(localStorage.getItem("helm.noteListWidth")).toBeNull();
+  expect(useSettingsStore.getState().settings).not.toHaveProperty("enableProjects");
+  expect(screen.getByRole("region", { name: "Note" })).toBeInTheDocument();
 });
 
 it("collapses to the shared 52px icon rail", () => {
@@ -110,15 +124,15 @@ it("collapses to the shared 52px icon rail", () => {
   expect(screen.getByRole("navigation", { name: "Sidebar" })).toHaveClass("w-[52px]");
 });
 
-it("hides both side panels below 900px and brings them back", () => {
+it("never closes an open side panel in a narrow window", () => {
   helmLayout.setOpen("right", true);
   render(<AppShell />);
-  act(() => setWidth(899));
-  expect(screen.queryByText("Navigation")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Extension panel")).not.toBeVisible();
-  act(() => setWidth(900));
+  act(() => setWidth(500));
   expect(screen.getByText("Navigation")).toBeInTheDocument();
   expect(screen.getByLabelText("Extension panel")).toBeVisible();
+  expect(helmLayout.getState().left?.open).toBe(true);
+  // The rail shows only while the left panel is closed.
+  expect(screen.queryByRole("navigation", { name: "Sidebar" })).not.toBeInTheDocument();
 });
 
 it("keeps the right panel mounted while it is closed", () => {
@@ -132,25 +146,16 @@ it("keeps the right panel mounted while it is closed", () => {
   );
 });
 
-it("keeps the icon rail below 900px so navigation stays reachable", () => {
+it("keeps the icon rail in a narrow window while the left panel is closed", () => {
   render(<AppShell />);
-  act(() => setWidth(899));
+  fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
+  act(() => setWidth(500));
   expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeInTheDocument();
-});
-
-it("shows the app name at the top of the left nav", async () => {
-  vi.resetModules();
-  vi.doUnmock("./LeftColumn");
-  const { LeftColumn } = await import("./LeftColumn");
-  render(<LeftColumn />);
-  const nav = screen.getByRole("navigation", { name: "Navigation" });
-  expect(within(nav).getByText("Helm")).toHaveClass("font-semibold", "px-2", "py-2");
 });
 
 it("shows the main area as one pane named after the view, with its actions off", () => {
   render(<AppShell />);
-  const pane = screen.getByRole("region", { name: "Notes" });
-  expect(within(pane).getByText("Note list")).toBeInTheDocument();
+  const pane = screen.getByRole("region", { name: "Note" });
   expect(within(pane).getByRole("textbox", { name: "Editor" })).toBeInTheDocument();
   for (const name of ["Split right", "Split down", "Expand pane", "Close pane"]) {
     expect(within(pane).getByRole("button", { name })).toBeDisabled();
@@ -158,4 +163,19 @@ it("shows the main area as one pane named after the view, with its actions off",
   act(() => useUIStore.setState({ activeView: "graph" }));
   expect(screen.getByRole("region", { name: "Link" })).toBeInTheDocument();
   expect(mounts).toBe(1);
+});
+
+it("puts Settings in the left panel footer, and in the rail footer while closed", () => {
+  render(<AppShell />);
+  const footer = document.querySelector("[data-vt-panel-footer]");
+  if (!(footer instanceof HTMLElement)) throw new Error("no left panel footer");
+  fireEvent.click(within(footer).getByRole("button", { name: "Settings" }));
+  expect(screen.getByText("Settings dialog")).toBeInTheDocument();
+  act(() => useUIStore.getState().setSettingsOpen(false));
+
+  fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
+  const railFooter = document.querySelector("[data-vt-rail-footer]");
+  if (!(railFooter instanceof HTMLElement)) throw new Error("no rail footer");
+  fireEvent.click(within(railFooter).getByRole("button", { name: "Settings" }));
+  expect(screen.getByText("Settings dialog")).toBeInTheDocument();
 });

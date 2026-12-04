@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { createHelmLayout, createNoteListWidthStore, RIGHT_BOUNDS } from "./layout";
+import { createHelmLayout, dropCenterNotesState, RIGHT_BOUNDS } from "./layout";
 
 beforeEach(() => localStorage.clear());
 
@@ -35,17 +35,18 @@ it("carries over the old helm-layout preferences", () => {
     left: { open: false, width: 300 },
     right: { open: true, width: 400 },
   });
-  expect(createNoteListWidthStore().getState().width).toBe(350);
 });
 
-it("persists and clamps the note list width", () => {
-  createNoteListWidthStore().getState().resize(9999);
-  expect(createNoteListWidthStore().getState().width).toBe(480);
+it("drops the saved center Notes column now that Notes lives in the left dock", () => {
+  localStorage.setItem("helm.noteListWidth", "350");
+  localStorage.setItem("helm.panes", JSON.stringify({ root: { type: "pane", id: "main" } }));
+  dropCenterNotesState();
+  expect(localStorage.getItem("helm.noteListWidth")).toBeNull();
+  // The center pane layout itself is kept.
+  expect(localStorage.getItem("helm.panes")).not.toBeNull();
 });
 
 it("recovers from corrupt saved layouts", () => {
   localStorage.setItem("helm.panels", "{broken");
-  localStorage.setItem("helm.noteListWidth", "{broken");
   expect(createHelmLayout().getState().left).toEqual({ open: true, width: 220 });
-  expect(createNoteListWidthStore().getState().width).toBe(260);
 });

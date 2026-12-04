@@ -601,7 +601,6 @@ export function MainPanel() {
   );
   const trashItems = useTrashStore((state) => state.items);
   const { settings } = useSettingsStore();
-  const enableProjects = settings.enableProjects;
   const projects = useProjectStore((state) => state.projects);
   const deletedItem = liveNote
     ? undefined
@@ -727,14 +726,13 @@ export function MainPanel() {
     await saveNoteContent(selectedNote, content);
   }
 
-  const openProject =
-    enableProjects && selectedNote
-      ? (projects.find(
-          (project) =>
-            project.mainPageId === selectedNote.id &&
-            isProjectMember(selectedNote.filePath, project.rootPath),
-        ) ?? null)
-      : null;
+  const openProject = selectedNote
+    ? (projects.find(
+        (project) =>
+          project.mainPageId === selectedNote.id &&
+          isProjectMember(selectedNote.filePath, project.rootPath),
+      ) ?? null)
+    : null;
 
   async function handleProjectMeta(project: Project, patch: ProjectMetaPatch) {
     const next = { ...project, ...patch };

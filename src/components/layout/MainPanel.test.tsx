@@ -1952,7 +1952,7 @@ describe("MainPanel — locked project overview", () => {
     note.frontmatter = { ...note.frontmatter, locked: true, unmanaged: true, state: "" };
     useProjectStore.setState({ projects: [kitchen] });
     useSettingsStore.setState({
-      settings: { ...DEFAULT_SETTINGS, enableProjects: true, defaultNoteView: "markdown" },
+      settings: { ...DEFAULT_SETTINGS, defaultNoteView: "markdown" },
     });
     useNoteStore.setState({
       notes: [note],

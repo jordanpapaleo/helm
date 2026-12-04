@@ -279,7 +279,7 @@ function DraftInput({
       placeholder={placeholder}
       disabled={disabled}
       value={draft}
-      className={`input input-sm w-full max-w-md placeholder:text-[var(--color-text-muted)] ${mono ? "font-mono text-xs" : ""}`}
+      className={`input input-sm w-full placeholder:text-[var(--color-text-muted)] ${mono ? "font-mono text-xs" : ""}`}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -357,7 +357,7 @@ function FrontmatterValue({
     return (
       <StateSelect
         label="state"
-        className="select select-sm w-full max-w-md"
+        className="select select-sm w-full"
         value={(typeof value === "string" ? value : "") as NoteState}
         disabled={disabled}
         onChange={(state) => onChange({ state })}

@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from "../lib/settings";
 import { tauriCommands } from "../lib/tauri-commands";
 import { useNoteStore } from "../store/notes";
 import { useSettingsStore } from "../store/settings";
-import { useUIStore } from "../store/ui";
+import { nav, useUIStore } from "../store/ui";
 import type { Note } from "../types/note";
 import { EisenhowerView } from "./EisenhowerView";
 
@@ -80,14 +80,11 @@ beforeEach(() => {
   useUIStore.setState({
     activeView: "eisenhower",
     selectedGrouping: { type: "all", id: null },
-    navHistory: [
-      {
-        view: "eisenhower",
-        selectedNoteId: null,
-        selectedGrouping: { type: "all", id: null },
-      },
-    ],
-    navIndex: 0,
+  });
+  nav.reset({
+    view: "eisenhower",
+    selectedNoteId: null,
+    selectedGrouping: { type: "all", id: null },
   });
 });
 

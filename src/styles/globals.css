@@ -7,8 +7,6 @@
 @source "../../node_modules/@jordanpapaleo/voltron-ui/dist";
 
 :root {
-  --editor-max-width: 72ch;
-
   /* Single spacing unit used for all block-level bottom spacing */
   --spacing-block: 0.75em;
   /* Gap under each list row (bullets, numbers, checklists). Smaller than a

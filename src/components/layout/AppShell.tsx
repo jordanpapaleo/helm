@@ -5,13 +5,14 @@ import {
   PaneWorkspace,
   SettingsButton,
   SidePanel,
+  useHistoryShortcuts,
   usePanelLayout,
 } from "@jordanpapaleo/voltron-ui";
 import { useEffect } from "react";
 import { installEditorShortcutListener } from "../../lib/editor-shortcuts";
 import { helmLayout, helmPanes } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
-import { useUIStore, type View } from "../../store/ui";
+import { nav, useUIStore, type View } from "../../store/ui";
 import { DuplicateIdsAlert } from "../DuplicateIdsAlert";
 import { ArchiveTrashButtons } from "../left/ArchiveTrashButtons";
 import { LeftPanel } from "../left/LeftPanel";
@@ -22,8 +23,6 @@ import { AppToolbar } from "./AppToolbar";
 import { CollapsedSidebar } from "./CollapsedSidebar";
 import { MainPanel } from "./MainPanel";
 import { RightPanel } from "./RightPanel";
-
-const SKIPPED_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 /**
  * Pane titles match the view names in the nav. The Notes view is the open
@@ -44,34 +43,13 @@ function useSelectedNoteTitle(): string | undefined {
 }
 
 export function AppShell() {
-  const { activeView, goBack, goForward, settingsOpen, setSettingsOpen, settingsSection } =
-    useUIStore();
+  const { activeView, settingsOpen, setSettingsOpen, settingsSection } = useUIStore();
   const layout = usePanelLayout(helmLayout);
   const noteTitle = useSelectedNoteTitle();
 
   useEffect(() => installEditorShortcutListener(), []);
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (!e.metaKey) return;
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-
-      // Don't hijack keyboard shortcuts inside editable elements
-      const target = e.target as HTMLElement;
-      if (target.isContentEditable) return;
-      if (SKIPPED_TAGS.has(target.tagName)) return;
-
-      e.preventDefault();
-      if (e.key === "ArrowLeft") {
-        goBack();
-      } else {
-        goForward();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [goBack, goForward]);
+  useHistoryShortcuts(nav);
 
   return (
     <AppFrame>

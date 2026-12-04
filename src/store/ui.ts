@@ -1,3 +1,4 @@
+import { createHistory } from "@jordanpapaleo/voltron-ui";
 import { create } from "zustand";
 import { useNoteStore } from "./notes";
 
@@ -15,9 +16,7 @@ export interface NavEntry {
   selectedGrouping: Grouping;
 }
 
-const MAX_HISTORY = 100;
-
-function entriesAreEqual(a: NavEntry, b: NavEntry): boolean {
+export function entriesAreEqual(a: NavEntry, b: NavEntry): boolean {
   return (
     a.view === b.view &&
     a.selectedNoteId === b.selectedNoteId &&
@@ -48,16 +47,12 @@ interface UIStore {
   quickOpenOpen: boolean;
   setQuickOpenOpen: (open: boolean) => void;
 
-  navHistory: NavEntry[];
-  navIndex: number;
   navigate: (entry: NavEntry) => void;
   /**
    * Show a note in the editor, as clicking it in the note list does. Keeps the
    * current grouping unless one is given.
    */
   openNote: (noteId: string, grouping?: Grouping) => void;
-  goBack: () => void;
-  goForward: () => void;
 }
 
 const initialEntry: NavEntry = {
@@ -65,6 +60,28 @@ const initialEntry: NavEntry = {
   selectedNoteId: null,
   selectedGrouping: { type: "all", id: null },
 };
+
+/**
+ * Back/Forward history (Voltron `createHistory`). The toolbar buttons and the
+ * keyboard/mouse shortcuts call `nav.back()`/`nav.forward()` directly; the
+ * subscriber below applies whichever entry becomes current.
+ */
+export const nav = createHistory<NavEntry>({
+  initial: initialEntry,
+  same: entriesAreEqual,
+  max: 100,
+});
+
+/** Show an entry: view, grouping, and note. A note deleted since is not selected. */
+function applyEntry(entry: NavEntry, checkNote = false) {
+  const noteStore = useNoteStore.getState();
+  const id = entry.selectedNoteId;
+  const missing = checkNote && id !== null && !noteStore.notes.some((n) => n.id === id);
+  useUIStore.setState({ activeView: entry.view, selectedGrouping: entry.selectedGrouping });
+  noteStore.selectNote(missing ? null : id);
+}
+
+let pushing = false;
 
 export const useUIStore = create<UIStore>((set, get) => ({
   activeView: "dashboard",
@@ -84,63 +101,25 @@ export const useUIStore = create<UIStore>((set, get) => ({
   quickOpenOpen: false,
   setQuickOpenOpen: (quickOpenOpen) => set({ quickOpenOpen }),
 
-  navHistory: [initialEntry],
-  navIndex: 0,
-
   navigate: (entry) => {
-    const { navHistory, navIndex } = get();
-    const current = navHistory[navIndex];
-
-    // Skip duplicate pushes — just apply the state change and return
-    if (current && entriesAreEqual(current, entry)) {
-      set({
-        activeView: entry.view,
-        selectedGrouping: entry.selectedGrouping,
-      });
-      useNoteStore.getState().selectNote(entry.selectedNoteId);
-      return;
+    // A same-entry push adds no step, but still applies the state, as clicking
+    // the current place always has.
+    pushing = true;
+    try {
+      nav.push(entry);
+    } finally {
+      pushing = false;
     }
-
-    // Slice off forward history, push new entry, cap at max
-    const trimmed = navHistory.slice(0, navIndex + 1);
-    trimmed.push(entry);
-    const capped = trimmed.length > MAX_HISTORY ? trimmed.slice(-MAX_HISTORY) : trimmed;
-
-    set({
-      activeView: entry.view,
-      selectedGrouping: entry.selectedGrouping,
-      navHistory: capped,
-      navIndex: capped.length - 1,
-    });
-    useNoteStore.getState().selectNote(entry.selectedNoteId);
+    applyEntry(entry);
   },
 
   openNote: (noteId, grouping = get().selectedGrouping) =>
     get().navigate({ view: "notes", selectedNoteId: noteId, selectedGrouping: grouping }),
-
-  goBack: () => {
-    const { navHistory, navIndex } = get();
-    if (navIndex <= 0) return;
-    const newIndex = navIndex - 1;
-    const entry = navHistory[newIndex];
-    set({
-      navIndex: newIndex,
-      activeView: entry.view,
-      selectedGrouping: entry.selectedGrouping,
-    });
-    useNoteStore.getState().selectNote(entry.selectedNoteId);
-  },
-
-  goForward: () => {
-    const { navHistory, navIndex } = get();
-    if (navIndex >= navHistory.length - 1) return;
-    const newIndex = navIndex + 1;
-    const entry = navHistory[newIndex];
-    set({
-      navIndex: newIndex,
-      activeView: entry.view,
-      selectedGrouping: entry.selectedGrouping,
-    });
-    useNoteStore.getState().selectNote(entry.selectedNoteId);
-  },
 }));
+
+// Back/forward/reset reach here from the toolbar and shortcuts. Back and forward
+// may land on a note deleted since, so check it exists; `navigate` applies its
+// own (possibly just-created) entry unchecked.
+nav.subscribe(() => {
+  if (!pushing) applyEntry(nav.getState().current, true);
+});

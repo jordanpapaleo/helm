@@ -262,7 +262,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - Folder drop renames the file into the folder after flushing pending saves; same folder is a no-op.
   - Tag drop appends the frontmatter tag only; refused for locked or sync-blocked notes; invalid or duplicate tag is a no-op.
   - Vault rows accept drops only when that vault is active.
-- **Back/Forward** — view + note + grouping history, max 100, duplicates skipped; ⌘←/⌘→ outside text inputs.
+- **Back/Forward** — view + note + grouping history on Voltron `createHistory` (`nav` in `src/store/ui.ts`), max 100, same-entry pushes add no step but still apply. `HistoryButtons` in `AppToolbar.tsx`; ⌘[ / ⌘] / ⌘← / ⌘→ and mouse buttons 3/4 via `useHistoryShortcuts` in `AppShell.tsx`, ignored while focus is in an input, textarea or the editor. A `nav` subscriber applies the entry on back/forward; a note deleted since is not selected (empty state). Side-panel tabs and dock changes are not steps.
 - **Panels** — `AppShell.tsx`, `store/layout.ts`; Voltron UI `AppFrame`, `SidePanel`, `PanelSeparator`, `IconRail`
   - Closed left panel collapses to the shared 52 px icon rail (only while closed). A rail view icon switches the view, reopens the panel and focuses the Views window if it is there; the rail's Notes icon reopens the panel on the Notes window, adding it back (as its own bottom window) if needed.
   - Widths have minimums (nav 180, right 240) and no fixed maximum: a side panel grows until the main area would drop below 320 px. Side panels persist in `helm.panels` and carry over from the old `helm-layout` once. Separators resize with arrow keys in 10 px steps.

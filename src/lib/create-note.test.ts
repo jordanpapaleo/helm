@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useNoteStore } from "../store/notes";
 import { useProjectStore } from "../store/projects";
 import { useToastStore } from "../store/toast";
-import { useUIStore } from "../store/ui";
+import { nav, useUIStore } from "../store/ui";
 import type { Note, VaultConfig } from "../types/note";
 import { createNote } from "./create-note";
 import { parseNote } from "./note-parser";
@@ -61,14 +61,11 @@ beforeEach(() => {
     activeView: "kanban",
     selectedGrouping: { type: "all", id: null },
     newNoteMenuOpen: false,
-    navHistory: [
-      {
-        view: "kanban",
-        selectedNoteId: null,
-        selectedGrouping: { type: "all", id: null },
-      },
-    ],
-    navIndex: 0,
+  });
+  nav.reset({
+    view: "kanban",
+    selectedNoteId: null,
+    selectedGrouping: { type: "all", id: null },
   });
 });
 
@@ -111,7 +108,7 @@ describe("createNote", () => {
     expect(useNoteStore.getState().notes[0]).toEqual(template);
     expect(useNoteStore.getState().selectedNoteId).toBe(created?.id);
     expect(useUIStore.getState().activeView).toBe("notes");
-    expect(useUIStore.getState().navHistory.at(-1)?.view).toBe("notes");
+    expect(nav.getState().current.view).toBe("notes");
   });
 
   it("creates a blank note when the template id is missing", async () => {

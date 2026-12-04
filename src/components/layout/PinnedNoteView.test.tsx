@@ -10,7 +10,7 @@ import { useNoteStore } from "../../store/notes";
 import { usePinnedPanelStore } from "../../store/pinned-panel";
 import { useSettingsStore } from "../../store/settings";
 import { useToastStore } from "../../store/toast";
-import { useUIStore } from "../../store/ui";
+import { nav, useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
 import { NoteEditor } from "../editor/NoteEditor";
 import { MarkdownTextarea } from "./MainPanel";
@@ -534,14 +534,11 @@ function showDashboard() {
   useUIStore.setState({
     activeView: "dashboard",
     selectedGrouping: { type: "all", id: null },
-    navHistory: [
-      {
-        view: "dashboard",
-        selectedNoteId: "reference",
-        selectedGrouping: { type: "all", id: null },
-      },
-    ],
-    navIndex: 0,
+  });
+  nav.reset({
+    view: "dashboard",
+    selectedNoteId: "reference",
+    selectedGrouping: { type: "all", id: null },
   });
 }
 

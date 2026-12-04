@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, normalizeSettings } from "../../lib/settings";
 import { dropCenterNotesState, helmLayout } from "../../store/layout";
 import { helmLeftDock, reloadHelmLeftDock } from "../../store/left-dock";
 import { useSettingsStore } from "../../store/settings";
-import { useUIStore } from "../../store/ui";
+import { nav, useUIStore } from "../../store/ui";
 import { AppShell } from "./AppShell";
 
 let mounts = 0;
@@ -41,7 +41,7 @@ it("preserves center edits and history while toggling all four layouts", () => {
   render(<AppShell />);
   const editor = screen.getByRole("textbox");
   fireEvent.change(editor, { target: { value: "Unsaved content" } });
-  const history = useUIStore.getState().navHistory;
+  const history = nav.getState().entries;
   expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   for (const name of [
     "Toggle right panel",
@@ -54,7 +54,7 @@ it("preserves center edits and history while toggling all four layouts", () => {
     expect(editor).toHaveValue("Unsaved content");
   }
   expect(mounts).toBe(1);
-  expect(useUIStore.getState().navHistory).toBe(history);
+  expect(nav.getState().entries).toBe(history);
 });
 it("hosts settings independently of hidden navigation", () => {
   render(<AppShell />);

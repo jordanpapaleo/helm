@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           className="flex h-screen flex-col items-center justify-center gap-4 bg-[var(--color-bg)] px-8 text-center"
         >
           <p className="text-lg font-semibold text-[var(--color-text)]">Something went wrong</p>
-          <p className="max-w-xl break-words text-sm text-[var(--color-text-muted)]">
+          <p className="break-words text-sm text-[var(--color-text-muted)]">
             {this.state.error.message}
           </p>
           <p className="text-sm text-[var(--color-text-muted)]">

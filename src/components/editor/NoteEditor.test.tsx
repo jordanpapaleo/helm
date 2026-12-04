@@ -4,6 +4,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readEditorDraft, subscribeEditorDrafts } from "../../lib/editor-draft";
+import { flushPendingSaves, hasPendingSaves } from "../../lib/pending-saves";
 import { saveNoteContent } from "../../lib/save-note";
 import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { useGitSyncStore } from "../../store/git-sync";
@@ -461,6 +462,71 @@ describe("NoteEditor — shared Voltron editor", () => {
     } finally {
       open.mockRestore();
     }
+  });
+});
+
+describe("NoteEditor — pending saves", () => {
+  beforeEach(() => {
+    useNoteStore.setState({ notes: [], selectedNoteId: null, vaults: [], activeVaultId: null });
+    useGitSyncStore.setState({ byVaultId: {}, barrierPaths: [], heldNoteIds: [], heldDrafts: {} });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const noteB = () =>
+    makeNote({
+      id: "01JPMXYZ456",
+      filePath: "/vault/b.md",
+      fileName: "b.md",
+      content: "Note B body",
+      frontmatter: { ...makeNote().frontmatter, id: "01JPMXYZ456", title: "Note B" },
+    });
+
+  it("writes a pending edit to its own note when another note opens with focus still in the editor", async () => {
+    const saved: Array<[string, string]> = [];
+    const saveFor = (id: string) => (content: string) => {
+      saved.push([id, content]);
+    };
+    const a = makeNote();
+    const b = noteB();
+    const ref = createRef<NoteEditorHandle>();
+    const { rerender } = render(<NoteEditor ref={ref} note={a} onSave={saveFor(a.id)} />);
+    act(() => {
+      ref.current?.getEditor()?.commands.insertContent(" edited");
+    });
+    // No blur: the note list was driven from the keyboard (or a menu).
+    rerender(<NoteEditor ref={ref} note={b} onSave={saveFor(b.id)} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0][0]).toBe(a.id);
+    expect(saved[0][1]).toContain("edited");
+    expect(ref.current?.getMarkdown()).toBe("Note B body");
+  });
+
+  it("writes a rich-text edit on window close when auto-save is off", async () => {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, autoSaveOnEdit: false } });
+    const onSave = vi.fn();
+    const ref = createRef<NoteEditorHandle>();
+    render(<NoteEditor ref={ref} note={makeNote()} onSave={onSave} />);
+    expect(hasPendingSaves()).toBe(false);
+    act(() => {
+      ref.current?.getEditor()?.commands.insertContent(" edited");
+    });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(true);
+    await act(async () => {
+      await flushPendingSaves();
+    });
+    expect(onSave).toHaveBeenCalledWith(expect.stringContaining("edited"));
   });
 });
 

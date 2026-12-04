@@ -58,6 +58,7 @@
     "markdown-it-task-lists": "2.1.1",
     "mermaid": "12.4.1",
     "minisearch": "^7.2.0",
+    "prosemirror-markdown": "1.14.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-force-graph-2d": "^1.29.1",

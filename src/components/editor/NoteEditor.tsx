@@ -87,6 +87,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     modeRef.current = mode;
     const noteIdRef = useRef(note.id);
     noteIdRef.current = note.id;
+    const vaultIdRef = useRef(note.vaultId);
+    vaultIdRef.current = note.vaultId;
     const filePathRef = useRef(note.filePath);
     filePathRef.current = note.filePath;
     // The note whose body is currently loaded. Updated only when that body is
@@ -313,6 +315,16 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     }, [note.id, note.vaultId, onSave, editorMarkdown]);
     const triggerSaveRef = useRef(triggerSave);
     triggerSaveRef.current = triggerSave;
+    const onSaveRef = useRef(onSave);
+    onSaveRef.current = onSave;
+    const lockedRef = useRef(locked);
+    lockedRef.current = locked;
+    /** The note a debounced save was scheduled for, and that render's save function. */
+    const scheduledRef = useRef<{
+      noteId: string;
+      vaultId: string;
+      save: NoteEditorProps["onSave"];
+    } | null>(null);
 
     // Every user edit, in either mode. Auto-save 1 s after typing stops: always
     // in markdown mode, and in rich text when "Auto-save on edit" is on.
@@ -327,22 +339,45 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
         rememberNotePath(noteIdRef.current, path);
       }
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+      scheduledRef.current = {
+        noteId: noteIdRef.current,
+        vaultId: vaultIdRef.current,
+        save: onSaveRef.current,
+      };
       saveTimeoutRef.current = setTimeout(() => {
         saveTimeoutRef.current = null;
+        scheduledRef.current = null;
         triggerSaveRef.current();
       }, 1000);
     }, []);
 
     // A pending debounce belongs to the note it was typed into. Moving to
-    // another note (or unmounting) drops it, and the path captured for it.
+    // another note (or unmounting) with focus still in the editor — so no blur
+    // saved it — writes it now: that note's text (bodyRef caught it from the
+    // outgoing editor) through that note's save, never the next note's.
     useEffect(() => {
       const id = note.id;
       return () => {
-        if (saveTimeoutRef.current) {
-          clearTimeout(saveTimeoutRef.current);
-          saveTimeoutRef.current = null;
+        if (!saveTimeoutRef.current) return;
+        clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+        const pending = scheduledRef.current;
+        scheduledRef.current = null;
+        if (!pending || pending.noteId !== id) {
           forgetScheduledPath(id);
+          return;
         }
+        const markdown = bodyRef.current;
+        const vaultPath =
+          useNoteStore.getState().vaults.find((vault) => vault.id === pending.vaultId)?.path ??
+          null;
+        if (useGitSyncStore.getState().isWriteBlocked(id, vaultPath)) {
+          useGitSyncStore.getState().preserveHeldDraft(id, markdown);
+          return;
+        }
+        void Promise.resolve()
+          .then(() => pending.save(markdown))
+          .catch((e) => reportError("Failed to save note", e));
       };
     }, [note.id]);
 
@@ -350,11 +385,15 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     const flusherId = useId();
     useEffect(() => {
       registerSaveFlusher(flusherId, {
-        isPending: () => saveTimeoutRef.current !== null,
+        // Dirty counts too: with "Auto-save on edit" off nothing is scheduled,
+        // and closing the window must still write the edit.
+        isPending: () =>
+          saveTimeoutRef.current !== null || (dirtyRef.current && !lockedRef.current),
         flush: () => {
           if (saveTimeoutRef.current) {
             clearTimeout(saveTimeoutRef.current);
             saveTimeoutRef.current = null;
+            scheduledRef.current = null;
           }
           return triggerSave();
         },
@@ -366,6 +405,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
         saveTimeoutRef.current = null;
+        scheduledRef.current = null;
       }
       triggerSave();
     }, [triggerSave]);

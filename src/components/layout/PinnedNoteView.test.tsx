@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readEditorDraft, registerEditorDraft } from "../../lib/editor-draft";
+import { flushPendingSaves, hasPendingSaves } from "../../lib/pending-saves";
 import { saveNoteContent } from "../../lib/save-note";
 import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { useGitSyncStore } from "../../store/git-sync";
@@ -570,6 +572,55 @@ it("clicking a wiki link in the pinned pane sets the main note to that note", ()
   fireEvent.click(links[1]);
   expect(useNoteStore.getState().selectedNoteId).toBe("old");
   expect(useUIStore.getState().activeView).toBe("notes");
+});
+
+it("follows a wiki link even when the pinned editor is recreated (StrictMode, a new editor DOM)", () => {
+  window.getSelection()?.removeAllRanges();
+  const ship = makeNote("ship", "Ship Log", "The log.");
+  const linked = makeNote("reference", "Reference", "See [[Ship Log]] today.");
+  useNoteStore.setState({
+    notes: [linked, ship],
+    selectedNoteId: linked.id,
+    vaults: [{ id: "vault", name: "Vault", path: "/vault" }],
+    activeVaultId: "vault",
+  });
+  showDashboard();
+  render(
+    <StrictMode>
+      <RightPanel />
+    </StrictMode>,
+  );
+  const article = screen.getByRole("article", { name: "Pinned note Reference" });
+  const link = article.querySelector(".ProseMirror .wikilink-ref");
+  if (!link) throw new Error("no painted link");
+  fireEvent.click(link);
+  expect(useNoteStore.getState().selectedNoteId).toBe("ship");
+
+  // A recreated editor paints into a new DOM; the pane's listener still sees it.
+  useNoteStore.setState({ selectedNoteId: linked.id });
+  const fresh = document.createElement("div");
+  fresh.className = "ProseMirror";
+  fresh.innerHTML = '<p><span class="wikilink-ref">[[Ship Log]]</span></p>';
+  article.append(fresh);
+  fireEvent.click(fresh.querySelector(".wikilink-ref") as Element);
+  expect(useNoteStore.getState().selectedNoteId).toBe("ship");
+  fresh.remove();
+});
+
+it("writes a pinned edit on window close when auto-save is off", async () => {
+  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, autoSaveOnEdit: false } });
+  render(<RightPanel />);
+  const article = screen.getByRole("article", { name: "Pinned note Reference" });
+  insertAtEnd(editorIn(article), " closing");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(tauriCommands.writeNote).not.toHaveBeenCalled();
+  expect(hasPendingSaves()).toBe(true);
+  await act(async () => {
+    await flushPendingSaves();
+  });
+  expect(String(vi.mocked(tauriCommands.writeNote).mock.calls.at(-1)?.[1])).toContain("closing");
 });
 
 it("still opens the note menu when [[ is typed after a finished link", async () => {

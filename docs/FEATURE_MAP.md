@@ -146,13 +146,14 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 4. Editor
 
-`src/components/editor/NoteEditor.tsx` (Helm's note logic: saving, drafts, git-sync holds, reloads) around Voltron UI's shared `MarkdownEditor` (`@jordanpapaleo/voltron-ui/markdown`), which does the editing: the rich-text surface (TipTap) and the markdown surface (a raw textarea), plus `src/lib/save-note.ts`. Helm supplies `InlineTag` and the wiki-link menu as app extensions, and image paste, link opening, the find bar state, and locking as props. The main note and the pinned pane both use it. `vite.config.ts` dedupes TipTap/ProseMirror so Helm's extensions share the editor's copy.
+`src/components/editor/NoteEditor.tsx` (Helm's note logic: saving, drafts, git-sync holds, reloads) around Voltron UI's shared `MarkdownEditor` (`@jordanpapaleo/voltron-ui/markdown`), which does the editing: the rich-text surface (TipTap) and the markdown surface (a raw textarea), plus `src/lib/save-note.ts`. Helm supplies `InlineTag` and the wiki-link menu as app extensions, and image paste, link opening, the find bar state, and locking as props. The main note and the pinned pane both use it. `vite.config.ts` dedupes TipTap/ProseMirror (and `prosemirror-markdown`, pinned to 1.14.1) so Helm's extensions share the editor's copy.
 
 - **Autosave** — 1 s debounce plus save on blur.
   - Rich text debounces only when **Auto-save on edit** is on; blur always saves unless locked.
   - Markdown mode and the pinned-note pane debounce 1 s and save on blur.
   - Edits are flagged (`onEdit`) and the body is serialized when the save runs, not per keystroke.
-  - Each surface registers with `pending-saves`.
+  - Each surface registers with `pending-saves`. Closing the window also writes unsaved edits made with **Auto-save on edit** off (main and pinned).
+  - Opening another note (or leaving the editor) while a debounced save is pending, with no blur, writes that save to the note it was typed into, never the next one.
 - **Save path** — `saveNoteContent` in `save-note.ts`, shared by the main and pinned editors.
   - Unchanged text (after `normalizeContent`) is not written and does not bump `updated`; opening a note never saves. Loads (opening, adopting a file, a draft) go through `setMarkdown` and are never edits, and an unedited note reads back byte for byte, including one that ends in a list, table or code block.
   - Undo after a reload never brings back the replaced body.
@@ -166,7 +167,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - A sync-blocked note keeps the draft in the editor, writes nothing, and toasts once.
 - **Locked note is read-only** — `readOnly` on the editor (both modes); block commands, formatting shortcuts, and Replace refuse.
 - **Deleted note is read-only** — the editor gets `locked` while viewing Trash.
-- **Links** — a plain click never navigates the app. ⌘/Ctrl-click (or any click in a locked or deleted note) opens the URL outside Helm through the Tauri opener (`src/lib/open-external.ts`).
+- **Links** — a plain click never navigates the app. ⌘/Ctrl-click (or any click in a locked or deleted note) opens the URL outside Helm through the Tauri opener (`src/lib/open-external.ts`). Only `http(s):` and `mailto:` open; other schemes are ignored, and a failed open toasts via `reportError`.
 - **Editor keyboard shortcuts** — Voltron `EDITOR_SHORTCUTS` / `installEditorShortcutListener` / `applyEditorShortcut` (one registry, used by `AppShell.tsx` and `App.tsx`), Help ▸ Editor Shortcuts in `src-tauri/src/lib.rs`
   - The same chords apply in the main rich editor and in a note pinned in the side panel. The focused surface gets the chord. After the surface blurs without moving into another field, the chord still applies there, so the Help menu can run it.
   - A locked or deleted note keeps the chords wired and refuses them. A read-only pinned pane does the same until it is editable.
@@ -207,6 +208,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 - **Pinned-note pane** — `src/components/layout/PinnedNoteView.tsx` (the same `MarkdownEditor`, title in its `before` slot)
   - Edits a pinned note with the same save path but no header or image paste; follows the main editor's live draft when both show the same note.
   - Typing `[[` opens the note-link dropdown. It uses the same candidates, the 8-title limit, the archived label, and the **Autocomplete wiki links** switch as the main editor.
+  - The click listener sits on the pane, so it survives the editor being recreated.
   - Clicking a `[[Title]]` that `wikiLinkTargetId` resolves sets the main note to that note through `openNote`, including an archived target. A title that matches nothing leaves the main note unchanged. A locked pane still opens the link. Dragging to select the text does not. The click does not open the note-link dropdown.
   - A side-panel edit of the note that is also open stays. The open editor shows that saved body when it has no newer keystrokes, and a later keystroke there does not drop the side-panel text.
   - Uses the same editor keyboard shortcuts as the main rich editor when the pane is editable, and keeps them wired when it is not.

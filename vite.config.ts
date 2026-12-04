@@ -45,6 +45,7 @@ export default defineConfig(async () => ({
       "prosemirror-state",
       "prosemirror-view",
       "prosemirror-transform",
+      "prosemirror-markdown",
     ],
   },
 

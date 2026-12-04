@@ -44,7 +44,8 @@ function handleWikiLinkClick(event: MouseEvent) {
   const element =
     target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
   if (!element) return;
-  const link = element.closest(".wikilink-ref");
+  // Only a link painted inside the editor text (not, say, in the title).
+  const link = element.closest(".ProseMirror .wikilink-ref");
   const root = event.currentTarget;
   if (!link || !(root instanceof Node) || !root.contains(link)) return;
   const match = /^\[\[([^\]]+)\]\]$/.exec(link.textContent ?? "");
@@ -98,6 +99,7 @@ function PinnedNoteBody({
   // The shared Voltron editor. Loads go through setMarkdown and never count as
   // edits; the text is serialized only when a save or the sync check asks.
   const editorRef = useRef<MarkdownEditorHandle | null>(null);
+  const paneRef = useRef<HTMLElement>(null);
   // The last text of the editor once it is gone, so unmounting can keep a draft.
   const lastBodyRef = useRef(initialTextRef.current);
   const attachEditor = useCallback((handle: MarkdownEditorHandle | null) => {
@@ -155,10 +157,12 @@ function PinnedNoteBody({
   }, [title]);
 
   useEffect(() => {
-    const dom = editorRef.current?.editor?.view.dom;
-    if (!dom) return;
-    dom.addEventListener("click", handleWikiLinkClick);
-    return () => dom.removeEventListener("click", handleWikiLinkClick);
+    // On the pane, not the editor's DOM: the listener must survive the editor
+    // being recreated (StrictMode, a remount) under a pane that stays.
+    const pane = paneRef.current;
+    if (!pane) return;
+    pane.addEventListener("click", handleWikiLinkClick);
+    return () => pane.removeEventListener("click", handleWikiLinkClick);
   }, []);
 
   useEffect(() => {
@@ -267,7 +271,10 @@ function PinnedNoteBody({
   const flusherId = useId();
   useEffect(() => {
     registerSaveFlusher(flusherId, {
-      isPending: () => saveTimeoutRef.current !== null,
+      // Editing counts too: with "Auto-save on edit" off nothing is scheduled,
+      // and closing the window must still write the edit.
+      isPending: () =>
+        saveTimeoutRef.current !== null || (editingRef.current && !lockedRef.current),
       flush: async () => {
         if (saveTimeoutRef.current) {
           clearTimeout(saveTimeoutRef.current);
@@ -294,6 +301,7 @@ function PinnedNoteBody({
 
   return (
     <article
+      ref={paneRef}
       aria-label={`Pinned note ${title}`}
       className="flex min-h-0 flex-1 flex-col"
       onBlur={locked ? undefined : handleBlur}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTE_STATES } from "../../lib/constants";
 import { helmLayout } from "../../store/layout";
-import { usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
+import { NO_NOTE_TAB, usePinnedPanelStore } from "../../store/pinned-panel";
 import { useToastStore } from "../../store/toast";
 import type { NoteFrontmatter } from "../../types/note";
 import { PropertyPanel } from "./PropertyPanel";
@@ -455,7 +455,7 @@ describe("PropertyPanel export to PDF", () => {
 describe("PropertyPanel pin to side", () => {
   beforeEach(() => {
     localStorage.clear();
-    usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
+    usePinnedPanelStore.setState({ noteIds: [], activeId: NO_NOTE_TAB });
     helmLayout.setOpen("right", false);
   });
 

@@ -6,12 +6,12 @@ import { helmRightDock, NOTE_TOOL, noteTabId } from "./right-dock";
 const KEY = "helm-pinned-panel";
 /** Enough tabs to keep a few references open; older pins drop off the front. */
 export const MAX_PINNED_NOTES = 12;
-/** Right-panel tab id for the Writer tool. Never a note id. */
-export const WRITER_TAB = "writer";
+/** `activeId` when no pinned note is selected. Never a note id. */
+export const NO_NOTE_TAB = "none";
 
 interface PinnedPanelState {
   noteIds: string[];
-  /** A pinned note id, or `WRITER_TAB` when Writer is the selected tab. */
+  /** A pinned note id, or `NO_NOTE_TAB` when none is selected. */
   activeId: string;
   pin: (id: string) => void;
   unpin: (id: string) => void;
@@ -23,11 +23,11 @@ function validate(value: unknown): { noteIds: string[]; activeId: string } {
   const raw = Array.isArray(data.noteIds) ? data.noteIds : [];
   const noteIds: string[] = [];
   for (const id of raw) {
-    if (typeof id !== "string" || !id || id === WRITER_TAB || noteIds.includes(id)) continue;
+    if (typeof id !== "string" || !id || id === NO_NOTE_TAB || noteIds.includes(id)) continue;
     noteIds.push(id);
     if (noteIds.length >= MAX_PINNED_NOTES) break;
   }
-  const activeId = typeof data.activeId === "string" && data.activeId ? data.activeId : WRITER_TAB;
+  const activeId = typeof data.activeId === "string" && data.activeId ? data.activeId : NO_NOTE_TAB;
   return { noteIds, activeId };
 }
 
@@ -35,7 +35,7 @@ function load(): { noteIds: string[]; activeId: string } {
   try {
     return validate(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {
-    return { noteIds: [], activeId: WRITER_TAB };
+    return { noteIds: [], activeId: NO_NOTE_TAB };
   }
 }
 
@@ -58,7 +58,7 @@ function commit(
 export const usePinnedPanelStore = create<PinnedPanelState>((set, get) => ({
   ...load(),
   pin: (id) => {
-    if (!id || id === WRITER_TAB) return;
+    if (!id || id === NO_NOTE_TAB) return;
     const current = get().noteIds;
     const noteIds = current.includes(id) ? current : [...current, id].slice(-MAX_PINNED_NOTES);
     commit(set, { noteIds, activeId: id });
@@ -69,7 +69,9 @@ export const usePinnedPanelStore = create<PinnedPanelState>((set, get) => ({
     if (index < 0) return;
     const noteIds = current.filter((item) => item !== id);
     const activeId =
-      get().activeId === id ? (noteIds[index] ?? noteIds[index - 1] ?? WRITER_TAB) : get().activeId;
+      get().activeId === id
+        ? (noteIds[index] ?? noteIds[index - 1] ?? NO_NOTE_TAB)
+        : get().activeId;
     commit(set, { noteIds, activeId });
   },
   select: (id) => {

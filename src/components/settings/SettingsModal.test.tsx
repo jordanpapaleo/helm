@@ -1,9 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, type Settings } from "../../lib/settings";
 import { useSettingsStore } from "../../store/settings";
 import { SettingsModal } from "./SettingsModal";
+
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (p: string) => p }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -55,11 +59,12 @@ describe("SettingsModal layout", () => {
       "vertical",
     );
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Tools",
       "Typography",
       "Themes",
       "General",
       "Sync",
+      "Models",
+      "Terminal",
     ]);
     fireEvent.click(screen.getByRole("tab", { name: "Typography" }));
     expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
@@ -67,6 +72,20 @@ describe("SettingsModal layout", () => {
     for (const name of ["Font Size", "Line Height"]) {
       expect(screen.getByRole("slider", { name })).toBeInTheDocument();
     }
+  });
+
+  it("has no Tools section", () => {
+    render(<SettingsModal onClose={() => {}} />);
+    expect(screen.queryByRole("tab", { name: "Tools" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Typography",
+      "Themes",
+      "General",
+      "Sync",
+      "Models",
+      "Terminal",
+    ]);
+    expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
   });
 
   it("uses the shared theme picker, light themes first", () => {
@@ -145,4 +164,38 @@ describe("SettingsModal General tab toggles", () => {
     expect(useSettingsStore.getState().settings.showArchivedNotes).toBe(true);
     expect(toggle).toBeChecked();
   });
+});
+
+describe("SettingsModal tool sections", () => {
+  it("has Models and Terminal sections", async () => {
+    invoke.mockImplementation(async (cmd: string) =>
+      cmd === "plugin:voltron-chat|agents_status"
+        ? {
+            claude: {
+              installed: true,
+              path: "/opt/homebrew/bin/claude",
+              version: "2.1.328",
+              loggedIn: false,
+              authMethod: null,
+              email: null,
+              plan: null,
+              loginExpiresAt: null,
+            },
+            codex: { installed: false, version: null, signedIn: false, plan: null, models: [] },
+          }
+        : [],
+    );
+    render(<SettingsModal onClose={() => {}} />);
+    expect(screen.getByRole("tab", { name: "Terminal" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Models" }));
+    const claude = await screen.findByRole("region", { name: "Claude Code" });
+    expect(await within(claude).findByText("Not signed in")).toBeInTheDocument();
+    expect(within(claude).getByText(/Helm runs your Claude Code/)).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledWith("plugin:voltron-chat|agents_status", {});
+  });
+});
+
+it("opens on the requested section", () => {
+  render(<SettingsModal onClose={() => {}} defaultSection="models" />);
+  expect(screen.getByRole("tab", { name: "Models" })).toHaveAttribute("aria-selected", "true");
 });

@@ -261,10 +261,10 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - The main area is a single pane titled after the view (Notes, Dashboard, Eisenhower, Kanban, Link); in Notes its context is the selected note's title.
   - Pane actions (split, expand, close, move) are all disabled until Helm content supports several panes; the view and editor stay mounted across view changes.
 - **Right panel** — `RightPanel.tsx`, `src/store/right-dock.ts`, `src/store/pinned-panel.ts`; Voltron UI `Dock`
-  - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools (disabled ones greyed with "Turn on in Settings → Tools"); Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
+  - A Dock of tab groups saved in `helm.dock.right`: "+" lists the tools: Chat first (only while a vault is open, see §18), then Terminal; Split right/down moves the current tab into a new group; groups expand, close and resize; tabs drag between groups or onto an edge.
   - Pinned notes are Note tabs (max 12, oldest dropped, persisted in `helm-pinned-panel`, still the source of truth). Pinning opens or focuses the note's tab; closing a Note tab (× "Unpin …") unpins it.
-  - Enabling a tool opens its tab (first enabled tool shows first); disabling closes it. Tools are managed in Settings → Tools (no wrench in the panel).
-  - "+" also offers **Terminal**, Voltron's shared tool (`tauri-plugin-voltron-terminal`): each tab is a login shell opened in the active vault's folder; several may be open; closing the tab ends the shell. `HELM_TOOL_CONFIG` lists the right panel's tools.
+  - A saved tab whose tool no longer exists (the removed OpenAI/Claude Assistant tabs) is closed when the dock loads (`dropUnknownTabs` in `right-dock.ts`); the known tools are Note, Chat and Terminal. There is no wrench in the panel.
+  - "+" also offers **Terminal**, Voltron's shared tool (`tauri-plugin-voltron-terminal`): each tab is a login shell opened in the active vault's folder (the first vault when All Notes is showing); several may be open; closing the tab ends the shell. `HELM_TOOL_CONFIG` lists the right panel's tools.
   - Left/Right arrows move between tabs; an empty dock shows **Open a tool with +**. Tab content stays mounted while hidden or moved.
 
 ## 6. Note creation and templates
@@ -449,24 +449,28 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 18. Settings and tools
 
-`src/components/settings/*`, `src/lib/settings.ts`, `src/store/settings.ts`, `src/lib/themes.ts`, `src/store/theme.ts`, `src/components/tools/*`, `src/store/extensions.ts`, `src/store/tools.ts`, `src/store/writer.ts`, `src-tauri/src/writer.rs`, `src-tauri/src/writer_api.rs`.
+`src/components/settings/*`, `src/lib/settings.ts`, `src/store/settings.ts`, `src/lib/themes.ts`, `src/store/theme.ts`, `src/lib/chat.ts`, `src/lib/terminal.ts`, `src/components/layout/RightPanel.tsx` (Chat).
 
-- **Settings modal** — Voltron UI `SettingsDialog`: sections Tools, Typography, Themes, General, Sync listed on the left (arrow keys move), content on the right; Escape, × or backdrop closes; focus returns to the opener. Themes use the shared `ThemePicker` (light themes first); the catalog comes from Voltron UI. General toggles are shared `SettingToggle` switches.
+- **Settings modal** — Voltron UI `SettingsDialog`: sections Typography, Themes, General, Sync, Models, Terminal listed on the left (arrow keys move), content on the right; Escape, × or backdrop closes; focus returns to the opener. Themes use the shared `ThemePicker` (light themes first); the catalog comes from Voltron UI. General toggles are shared `SettingToggle` switches.
 - **Typography** — note font (system, serif, mono), font size 12–24, line height 1.2–2.2, Restore Defaults; an unknown saved font is dropped.
 - **Themes** — 15 themes; light themes listed first; persisted in `helm-theme`; unknown id falls back to the first theme.
 - **General toggles** — Autocomplete wiki links, Auto-save on edit, Show note count on tags, Show archived notes (off), Enable Projects (off), Default note view.
   - There is no pinned-notes toggle; pinned notes always float in the note list. On load, `normalizeSettings` drops any saved key that is not in `DEFAULT_SETTINGS`, including a stale `pinnedNotesFloat`.
   - **Gap:** Show note count on tags is saved but nothing reads it; counts always show.
+- **Models** — the Chat tool's section (`toolSettingsSections` in `SettingsModal.tsx`): Voltron's `ModelsSection` for Helm.
+  - Shows Claude Code's status (installed, signed in, version, path) and OpenAI (Codex) sign-in, with Recheck; model connections; the default model for new chats (saved by the Chat tool in `voltron.chat` localStorage).
+  - Sign-in is the same as Forge; there is no other sign-in UI in Helm. A failed check is a toast (`reportError`).
+- **Terminal** — the Terminal tool's section: the terminal's font and text size, used by every Terminal tab. `main.tsx` calls `applyTerminalSettings()` before the first render.
+- **Chat (right panel)** — Voltron's Chat tool (`tauri-plugin-voltron-chat`; `chatTool` in `RightPanel.tsx`, one backend and store in `src/lib/chat.ts`).
+  - The first item under "+" in the right panel. New chats start in the active vault, or the first vault when All Notes is showing; with no vault configured "+" has no Chat, and an open Chat tab says "Open a vault to use Chat." until one is.
+  - Each tab is one chat; several may be open. A new tab creates a chat with scope `helm` whose folder is the vault active at that moment; a chat keeps that folder when the vault changes.
+  - The tab saves its chat id in `helm.dock.right`, so reopening the app (or remounting the tab) reopens the same chat with its history and never creates a second one. Closing a tab keeps the chat.
+  - Errors are toasts (`reportError`). Needs `voltron-chat:default`, `dialog:allow-open`, `dialog:allow-message`, `opener:default`, `opener:allow-open-url` in `capabilities/default.json`.
+  - `helm --voltron-chat-mcp` (first thing in `main.rs`) serves the chat's folder-access MCP tools on stdio and opens no window.
+  - "Sign in with ChatGPT…" in the model picker opens Settings on Models (`onSignIn` → `useUIStore.openSettings("models")`).
+  - **Gap:** the chat agent edits note files directly in the vault, so its edits do not create `.helm-history` snapshots (in-app saves and the MCP server's `update_note`/`delete_note` do). A bad agent edit can't be restored from Note history. Follow-up, not built: route agent edits through Helm's MCP server or a hook.
 - **Persistence** — settings in `helm-settings` localStorage; sync prefs live with the vault in the Tauri config.
-- **Right-panel extensions** — OpenAI Assistant and Claude Assistant (`src/components/tools/extensions.ts`).
-  - Enabling adds the toolbar icon; disabling hides it and keeps connection settings.
-  - Shared header: icon, name, status dot (Connected / Not connected), mode, model, menu with Tool settings and Hide from toolbar.
-  - Preview only: Send records locally and Connect only changes the panel; no network calls.
-- **Writer (Settings → Tools)** — Codex or Claude Code subscription via the local CLI, or API key.
-  - Subscription mode strips API-key env vars so it cannot bill the API; there is no fallback between subscription and API in either direction.
-  - API keys live in the OS credential store, never localStorage or the vault, and cannot be read back.
-  - API mode needs a chosen model; disabling Writer stops a running reply.
-  - Writer is not shown in the right panel (`ToolHost` is not mounted).
+- **Removed: assistants, Writer and Settings → Tools** — the OpenAI/Claude Assistant right-panel tools, Writer (Codex/Claude CLI or API key) and the Tools settings tab are gone; Chat and Models replace them. Writer API keys saved in the OS credential store are not migrated or deleted; add a key again in Models › Connections.
 - **MCP setup** — `McpSetupModal.tsx` builds the Claude Desktop config with `HELM_VAULT` or `HELM_VAULTS` by vault count.
 - **GitHub repository** — Helm menu ▸ GitHub (`src/lib/helm-repository.ts`, `src/App.tsx`, `src-tauri/src/lib.rs`).
   - Opens https://github.com/jordanpapaleo/helm in the browser with `openUrl` from the opener plugin.

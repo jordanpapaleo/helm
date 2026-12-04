@@ -52,6 +52,12 @@ fn detach_from_terminal() {
 }
 
 fn main() {
+    // `helm --voltron-chat-mcp`: the chat plugin's folder-access tool server
+    // (stdio, no window). Before everything else, including detach.
+    if tauri_plugin_voltron_chat::mcp::maybe_run() {
+        return;
+    }
+
     // Handle before detach / GUI init so stdout stays attached to the terminal.
     if std::env::args().any(|a| a == "--version" || a == "-V") {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));

@@ -10,7 +10,6 @@ import { useNoteStore } from "../../store/notes";
 import { usePinnedPanelStore } from "../../store/pinned-panel";
 import { useSettingsStore } from "../../store/settings";
 import { useToastStore } from "../../store/toast";
-import { useToolsStore } from "../../store/tools";
 import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
 import { NoteEditor } from "../editor/NoteEditor";
@@ -22,8 +21,6 @@ vi.mock("../../lib/tauri-commands", () => ({
     writeNote: vi.fn().mockResolvedValue(undefined),
     snapshotNote: vi.fn().mockResolvedValue(undefined),
     deleteAsset: vi.fn().mockResolvedValue(undefined),
-    writerSend: vi.fn(),
-    writerCancel: vi.fn(),
   },
 }));
 vi.mock("../../lib/mermaid", async (importOriginal) => ({
@@ -125,7 +122,6 @@ beforeEach(() => {
     vaults: [{ id: "vault", name: "Vault", path: "/vault" }],
     activeVaultId: "vault",
   });
-  useToolsStore.setState({ writerEnabled: false });
   useGitSyncStore.setState({ byVaultId: {}, barrierPaths: [], heldNoteIds: [], heldDrafts: {} });
   useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
   useToastStore.setState({ toasts: [] });

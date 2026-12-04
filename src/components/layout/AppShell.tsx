@@ -65,7 +65,8 @@ function useSelectedNoteTitle(): string | undefined {
 }
 
 export function AppShell() {
-  const { activeView, goBack, goForward, settingsOpen, setSettingsOpen } = useUIStore();
+  const { activeView, goBack, goForward, settingsOpen, setSettingsOpen, settingsSection } =
+    useUIStore();
   const layout = usePanelLayout(helmLayout);
   const noteTitle = useSelectedNoteTitle();
 
@@ -122,7 +123,12 @@ export function AppShell() {
           </aside>
         </SidePanel>
       </AppFrame.Body>
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <SettingsModal
+          defaultSection={settingsSection ?? undefined}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       <GlobalNewNoteMenu />
       <QuickOpen />
     </AppFrame>

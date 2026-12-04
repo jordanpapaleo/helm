@@ -33,6 +33,10 @@ interface UIStore {
   setSelectedGrouping: (grouping: Grouping) => void;
   settingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
+  /** Section the Settings window opens on (a SettingsDialog section id). */
+  settingsSection: string | null;
+  /** Open Settings, optionally on a given section (e.g. "models"). */
+  openSettings: (section?: string) => void;
   markdownMode: boolean;
   toggleMarkdownMode: () => void;
   setMarkdownMode: (v: boolean) => void;
@@ -68,7 +72,9 @@ export const useUIStore = create<UIStore>((set, get) => ({
   selectedGrouping: { type: "all", id: null },
   setSelectedGrouping: (grouping) => set({ selectedGrouping: grouping }),
   settingsOpen: false,
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen, settingsSection: null }),
+  settingsSection: null,
+  openSettings: (section) => set({ settingsOpen: true, settingsSection: section ?? null }),
   markdownMode: false,
   toggleMarkdownMode: () => set((s) => ({ markdownMode: !s.markdownMode })),
   setMarkdownMode: (markdownMode) => set({ markdownMode }),

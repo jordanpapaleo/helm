@@ -2,15 +2,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { helmLayout } from "./layout";
 import {
   MAX_PINNED_NOTES,
+  NO_NOTE_TAB,
   pinNoteToSide,
   unpinNoteFromSide,
   usePinnedPanelStore,
-  WRITER_TAB,
 } from "./pinned-panel";
 
 beforeEach(() => {
   localStorage.clear();
-  usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
+  usePinnedPanelStore.setState({ noteIds: [], activeId: NO_NOTE_TAB });
   helmLayout.setOpen("right", false);
 });
 
@@ -20,7 +20,7 @@ it("pins notes as tabs, selects the newest, and ignores duplicates", () => {
   pin("reference");
   pin("todo");
   pin("");
-  pin(WRITER_TAB);
+  pin(NO_NOTE_TAB);
   expect(usePinnedPanelStore.getState()).toMatchObject({
     noteIds: ["todo", "reference"],
     activeId: "todo",
@@ -54,7 +54,7 @@ it("selects a neighbor when the active tab is unpinned", () => {
   expect(usePinnedPanelStore.getState().activeId).toBe("reference");
   unpin("missing");
   unpin("reference");
-  expect(usePinnedPanelStore.getState()).toMatchObject({ noteIds: [], activeId: WRITER_TAB });
+  expect(usePinnedPanelStore.getState()).toMatchObject({ noteIds: [], activeId: NO_NOTE_TAB });
 });
 
 it("opens the right panel when a note is pinned and leaves it open on unpin", () => {
@@ -73,7 +73,7 @@ it("recovers from corrupt persisted JSON on restart", async () => {
   const restarted = await import("./pinned-panel");
   expect(restarted.usePinnedPanelStore.getState()).toMatchObject({
     noteIds: [],
-    activeId: WRITER_TAB,
+    activeId: NO_NOTE_TAB,
   });
 });
 
@@ -81,7 +81,7 @@ it("drops invalid saved ids", async () => {
   localStorage.setItem(
     "helm-pinned-panel",
     JSON.stringify({
-      noteIds: ["todo", "", 4, "todo", WRITER_TAB, "reference"],
+      noteIds: ["todo", "", 4, "todo", NO_NOTE_TAB, "reference"],
       activeId: "reference",
     }),
   );

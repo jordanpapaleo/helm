@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { tauriCommands } from "../../lib/tauri-commands";
 import { helmLayout } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
-import { usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
+import { NO_NOTE_TAB, usePinnedPanelStore } from "../../store/pinned-panel";
 import { useProjectStore } from "../../store/projects";
 import { useSettingsStore } from "../../store/settings";
 import { useToastStore } from "../../store/toast";
@@ -636,7 +636,7 @@ describe("NoteListPanel — note menu actions", () => {
     resetStores(makeNote());
     useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
     useProjectStore.setState({ projects: [] });
-    usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
+    usePinnedPanelStore.setState({ noteIds: [], activeId: NO_NOTE_TAB });
     helmLayout.setOpen("right", false);
     useToastStore.setState({ toasts: [] });
     localStorage.removeItem("helm-pinned-panel");

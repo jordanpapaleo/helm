@@ -1,12 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { resetChats } from "../../lib/chat";
 import { registerEditorDraft } from "../../lib/editor-draft";
-import { useExtensionsStore, validateExtensionPreferences } from "../../store/extensions";
 import { useGitSyncStore } from "../../store/git-sync";
 import { useNoteStore } from "../../store/notes";
-import { pinNoteToSide, usePinnedPanelStore, WRITER_TAB } from "../../store/pinned-panel";
+import { NO_NOTE_TAB, pinNoteToSide, usePinnedPanelStore } from "../../store/pinned-panel";
 import { helmRightDock } from "../../store/right-dock";
-import { useToolsStore } from "../../store/tools";
 import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
 import { RightPanel } from "./RightPanel";
@@ -27,7 +26,7 @@ window.matchMedia ??= ((query: string) => ({
 })) as unknown as typeof window.matchMedia;
 
 vi.mock("../../lib/tauri-commands", () => ({
-  tauriCommands: { writerSend: vi.fn(), writerCancel: vi.fn() },
+  tauriCommands: {},
 }));
 vi.mock("../../lib/mermaid", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/mermaid")>()),
@@ -65,10 +64,8 @@ beforeEach(() => {
   for (const group of Object.values(helmRightDock.getState().groups)) {
     for (const tab of group.tabs) helmRightDock.closeTab(tab.id);
   }
-  usePinnedPanelStore.setState({ noteIds: [], activeId: WRITER_TAB });
+  usePinnedPanelStore.setState({ noteIds: [], activeId: NO_NOTE_TAB });
   useNoteStore.setState({ notes: [todo, reference, draft], selectedNoteId: "draft" });
-  useToolsStore.setState({ writerEnabled: false, settingsSection: "typography" });
-  useExtensionsStore.setState(validateExtensionPreferences(null));
   useGitSyncStore.setState({ heldDrafts: {} });
   useUIStore.setState({ activeView: "notes", selectedGrouping: { type: "all", id: null } });
 });
@@ -188,74 +185,32 @@ it("shows a preserved sync draft instead of the externally loaded note", async (
   );
 });
 
-/** Tab names in strip order. */
-function toolbarLabels() {
-  const header = screen.getByRole("tablist", { name: "Tabs" }).parentElement as HTMLElement;
-  return [...header.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => tab.textContent);
-}
-
-it("shows an enabled tool's icon and hides it again when disabled", () => {
-  render(<RightPanel />);
-  expect(screen.queryByRole("tab", { name: "OpenAI Assistant" })).not.toBeInTheDocument();
-
-  act(() => useExtensionsStore.getState().setEnabled("openai-assistant", true));
-  expect(screen.getByRole("tab", { name: "OpenAI Assistant" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+it("drops saved assistant tabs", async () => {
+  const saved = {
+    layout: helmRightDock.getState().layout,
+    groups: {
+      main: {
+        activeTabId: "openai-assistant-1",
+        tabs: [
+          { id: "openai-assistant-1", tool: "openai-assistant" },
+          { id: "claude-assistant-1", tool: "claude-assistant" },
+          { id: "terminal-1", tool: "terminal" },
+        ],
+      },
+    },
+  };
+  localStorage.setItem("helm.dock.right", JSON.stringify(saved));
+  invoke.mockImplementation(async (cmd: string) =>
+    cmd === "plugin:voltron-terminal|open" ? { id: "t1", title: "zsh" } : [],
   );
-  expect(screen.getByRole("heading", { name: "OpenAI Assistant" })).toBeInTheDocument();
-  expect(screen.queryByText("Open a tool with +")).not.toBeInTheDocument();
-
-  act(() => useExtensionsStore.getState().setEnabled("openai-assistant", false));
-  expect(screen.queryByRole("tab", { name: "OpenAI Assistant" })).not.toBeInTheDocument();
-  expect(screen.getByText("Open a tool with +")).toBeInTheDocument();
-});
-
-it("keeps a tool's settings when it is disabled and enabled again", () => {
-  const store = useExtensionsStore.getState();
-  store.setEnabled("claude-assistant", true);
-  store.configure("claude-assistant", { mode: "api", model: "claude-test" });
-  store.setEnabled("claude-assistant", false);
-  store.setEnabled("claude-assistant", true);
-  expect(useExtensionsStore.getState().settings["claude-assistant"]).toEqual({
-    mode: "api",
-    model: "claude-test",
-  });
-});
-
-it("lists note tabs then tool tabs, with no wrench or pin button", async () => {
-  useExtensionsStore.getState().setEnabled("claude-assistant", true);
-  useExtensionsStore.getState().setEnabled("openai-assistant", true);
-  usePinnedPanelStore.setState({ noteIds: ["todo"], activeId: "todo" });
-  render(<RightPanel />);
-  await screen.findByRole("article", { name: "Pinned note Todo" });
-  expect(toolbarLabels()).toEqual(["Todo", "OpenAI Assistant", "Claude Assistant"]);
-  expect(screen.queryByRole("button", { name: "Manage tools" })).not.toBeInTheDocument();
-});
-
-it("shows one tool panel at a time and keeps pinned notes beside the tools", async () => {
-  useExtensionsStore.getState().setEnabled("openai-assistant", true);
-  useExtensionsStore.getState().setEnabled("claude-assistant", true);
-  usePinnedPanelStore.setState({ noteIds: ["todo"], activeId: "todo" });
-  render(<RightPanel />);
-  expect(await screen.findByRole("article", { name: "Pinned note Todo" })).toBeInTheDocument();
-  expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
-
-  const openai = screen.getByRole("tab", { name: "OpenAI Assistant" });
-  fireEvent.click(openai);
-  expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
-  expect(screen.getByRole("heading", { name: "OpenAI Assistant" })).toBeInTheDocument();
-  expect(screen.queryByRole("article", { name: "Pinned note Todo" })).not.toBeInTheDocument();
-
-  openai.focus();
-  fireEvent.keyDown(openai, { key: "ArrowRight" });
-  expect(screen.getByRole("tab", { name: "Claude Assistant" })).toHaveFocus();
-  expect(screen.getByRole("heading", { name: "Claude Assistant" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "OpenAI Assistant" })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("tab", { name: "Todo" }));
-  expect(screen.getByRole("article", { name: "Pinned note Todo" })).toHaveTextContent("Buy milk");
-  expect(useNoteStore.getState().selectedNoteId).toBe("draft");
+  // A fresh module graph reads the saved dock the way an app start does.
+  vi.resetModules();
+  const { RightPanel: FreshRightPanel } = await import("./RightPanel");
+  render(<FreshRightPanel />);
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Terminal"]);
+  expect(screen.queryByText(/assistant/i)).not.toBeInTheDocument();
+  const stored = JSON.parse(localStorage.getItem("helm.dock.right") ?? "{}");
+  expect(JSON.stringify(stored)).not.toMatch(/assistant/);
 });
 
 it("offers Terminal under +, opening a shell in the active vault's folder", async () => {
@@ -282,4 +237,125 @@ it("offers Terminal under +, opening a shell in the active vault's folder", asyn
       command: null,
     }),
   );
+});
+
+const VAULT = "/Users/me/Desktop/helm";
+
+function activeVault() {
+  useNoteStore.setState({
+    vaults: [{ id: "v1", name: "helm", path: VAULT }] as never,
+    activeVaultId: "v1",
+  });
+}
+
+/** The chat plugin's commands, answered like the engine would. */
+function chatPlugin() {
+  const chat = {
+    id: "c1",
+    scope: "helm",
+    title: "New chat",
+    runtime: "claude-code",
+    runtimeSessionId: null,
+    model: null,
+    connection: null,
+    status: "idle",
+    primaryFolder: VAULT,
+    folders: [],
+    updatedAt: "2026-12-03T09:00:00Z",
+    extra: {},
+  };
+  invoke.mockImplementation(async (cmd: string) => {
+    switch (cmd) {
+      case "plugin:voltron-chat|chat_create":
+      case "plugin:voltron-chat|chat_get":
+        return chat;
+      case "plugin:voltron-chat|agents_status":
+        return {
+          claude: { installed: false, path: null, version: null, loggedIn: false },
+          codex: { installed: false, version: null, signedIn: false, plan: null, models: [] },
+        };
+      default:
+        return [];
+    }
+  });
+}
+
+const calls = (cmd: string) => invoke.mock.calls.filter(([c]) => c === cmd);
+
+it("Chat is first under + and creates a chat in the active vault", async () => {
+  resetChats();
+  chatPlugin();
+  activeVault();
+  render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  expect(screen.getAllByRole("menuitem")[0]).toHaveTextContent("Chat");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Chat" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "plugin:voltron-chat|chat_create",
+      expect.objectContaining({ scope: "helm", primary: VAULT }),
+    ),
+  );
+  expect(await screen.findByRole("tab", { name: "New chat" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
+it("with all vaults shown, Chat starts new chats in the first vault", async () => {
+  resetChats();
+  chatPlugin();
+  activeVault();
+  useNoteStore.setState({ activeVaultId: null });
+  render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Chat" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "plugin:voltron-chat|chat_create",
+      expect.objectContaining({ scope: "helm", primary: VAULT }),
+    ),
+  );
+});
+
+it("no Chat without a vault", () => {
+  useNoteStore.setState({ vaults: [], activeVaultId: null } as never);
+  render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+  expect(items).not.toContain("Chat");
+});
+
+it("a Chat tab reopens its chat after remount", async () => {
+  resetChats();
+  chatPlugin();
+  activeVault();
+  invoke.mockClear();
+  const first = render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Chat" }));
+  await waitFor(() => expect(calls("plugin:voltron-chat|chat_create")).toHaveLength(1));
+  await waitFor(() => expect(calls("plugin:voltron-chat|chat_get")).toHaveLength(1));
+  first.unmount();
+
+  // Reopening the app: a fresh engine and store, the saved dock.
+  resetChats();
+  invoke.mockClear();
+  render(<RightPanel />);
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("plugin:voltron-chat|chat_get", { id: "c1" }),
+  );
+  expect(calls("plugin:voltron-chat|chat_create")).toHaveLength(0);
+});
+
+it("a Chat tab waits for a vault instead of going blank", async () => {
+  resetChats();
+  chatPlugin();
+  activeVault();
+  render(<RightPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Add tool" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Chat" }));
+  await waitFor(() => expect(calls("plugin:voltron-chat|chat_create")).toHaveLength(1));
+  act(() => useNoteStore.setState({ vaults: [], activeVaultId: null } as never));
+  expect(await screen.findByText("Open a vault to use Chat.")).toBeInTheDocument();
 });

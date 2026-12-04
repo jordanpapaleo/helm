@@ -448,33 +448,8 @@ Drag the vertical separators to resize each column, or focus a separator and use
 
 At narrow widths Helm reduces panels to their minimum widths, then temporarily hides the right panel followed by an open left area to reserve 320px for the center. A left panel the user closed stays the icon nav. Explicitly opening either side gives that side priority. Growing the window restores the requested layout and remembered widths.
 
-## Right-panel tools (interface preview)
+## Right-panel tools
 
-Built-in extensions are **OpenAI Assistant** and **Claude Assistant**. Each has an id, name, description, icon, enabled state, and panel. Enabling one adds its icon to the right-panel toolbar; disabling hides the icon and keeps its connection settings. Pinned notes are tabs on the left. On the right are OpenAI (chat) and Claude (asterisk), then the wrench, which opens **Settings → Tools**. To pin or unpin a note, use **Add to Right panel** or **Unpin from Right panel** in the note list's context menu. Tools and pinned notes are tabs, and one is visible at a time. Left/Right arrows move between tabs. With no tool enabled and nothing pinned, the panel says **No tools enabled**.
+The right panel is a dock of tabs: pinned notes, **Chat** (Voltron's shared chat; each tab is one chat in the active vault) and **Terminal**. Open Chat or Terminal from **+**. To pin or unpin a note, use **Add to Right panel** or **Unpin from Right panel** in the note list's context menu. Left/Right arrows move between tabs. With nothing open, the panel says **Open a tool with +**. Sign in and pick models under **Settings → Models**.
 
-Every tool panel starts with the same header: the tool's icon and name, one status line (a status dot, Connected or Not connected, the connection mode, and the model), and an options menu with **Tool settings** and **Hide from toolbar**. Settings → Tools uses the same status dot. The panel body below the header belongs to the tool.
-
-OpenAI Assistant opens connected, with a composer, a **Use open note** toggle, and Send. Claude Assistant shows a connection form until **Connect**. The form has Subscription / API key, Check connection, and an optional model. In this preview, Send only records the message in memory and Connect only changes the panel. Neither calls a model or the network. Writer is no longer shown in the right panel.
-
-## Writer tool (subscription prototype)
-
-Open **Settings → Tools**, enable **Writer**, and open the right panel. Choose **Codex · ChatGPT subscription** or **Claude Code · Claude subscription**. Install the corresponding command-line client first; Helm discovers it on PATH and in common macOS/Linux installation locations. The sign-in button launches that client's browser flow. Terminal fallback: `codex login` or `claude auth login`, then **Check connection**.
-
-In Subscription mode, Writer uses the client-owned subscription sign-in and refuses API-key authentication. API-key billing is a separate, explicitly selected connection. Provider plan limits still apply. Recent CLI versions are required for the isolated invocation flags; update the client if a reply ends immediately without output.
-
-Type a message and Send (or Enter; Shift+Enter adds a new line). Writer follows the open note by default. A **Using: Note title** indicator shows which note's latest draft will be sent with your next message; click it to preview the context. Unsaved text is included. Switching notes does not send anything or clear the conversation. Each sent message keeps its note-context snapshot, so earlier notes remain available in the conversation. Turn off **Use open note** for conversation-only messages; earlier context remains until **New chat**. When no note is open, only the conversation is sent.
-
-Replies are plain text/Markdown source, with **Copy** for pasting through the editor. Claude delivers incremental text; the Codex CLI delivers its assistant message when ready. **Stop reply** cancels the native client. Hiding/reopening the right panel preserves the conversation and composer. Disabling Writer cancels a running reply. Conversations are scoped to the active vault and provider and stay in memory for this app session; transcript saving and a recent-chat picker are follow-up work.
-
-The clients run in an app-owned workspace with shell, file, MCP/connector, and other agent tools disabled. They cannot directly modify notes. Explicitly submitted text goes to the selected provider; it is subject to that provider's subscription data controls. Helm's core note editing remains local.
-
-
-### API-key connections
-
-In **Settings → Tools**, choose OpenAI or Claude, then **Connection → API key · API billing**. Paste a key and click **Save key**. Helm stores the key through the operating system credential store (macOS Keychain / Linux Secret Service), never in localStorage or vault files. The key input clears after saving; keys cannot be read back through the UI. **Remove key** removes that provider's saved credential without affecting subscription sign-in.
-
-Use **Load available models** to fetch the provider catalog, then choose or type a text-generation model ID in **API model**. Catalog loading sends no note content and does not generate a reply. A catalog entry alone does not guarantee inference access. Subscription connections have an optional model field; blank keeps the CLI's default. Model preferences are remembered separately for each provider and connection mode.
-
-The Writer header labels **API billing** and its model. API requests go directly from Rust to the fixed official OpenAI Responses or Anthropic Messages endpoint, with streaming and Stop support. Keys are never sent through a CLI or exposed in stream errors. A failed API request does not retry through a subscription, and subscription requests do not fall back to API billing. API mode needs no installed CLI. Switching providers or billing modes keeps a separate in-memory conversation for each connection; changing the model keeps the current conversation.
-
-Automated checks cover secret-free preferences, key-setup UI, explicit mode/model routing, protocol parsing, errors, and cancellation. Real API inference and OS credential-store prompts require a configured key and remain a manual verification step; Linux Secret Service has not been exercised on the macOS development machine.
+The earlier OpenAI Assistant, Claude Assistant and Writer tools, and Settings → Tools, were removed. API keys Writer saved in the OS credential store are not migrated or deleted; add a key again in Models › Connections.

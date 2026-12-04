@@ -65,7 +65,7 @@ export const BUNDLED_ICON_NAMES = [
   "times",
   "trash-alt",
   "unlock",
-  "wrench",
+  "window",
 ] as const;
 
 function resolvedBody(name: string): string | undefined {

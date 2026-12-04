@@ -7,15 +7,20 @@ import {
   SettingsDialog,
   SettingToggle,
   ThemePicker,
+  type ToolDefinition,
+  toolSettingsSections,
 } from "@jordanpapaleo/voltron-ui";
-import { useEffect } from "react";
+import { chatTool } from "@jordanpapaleo/voltron-ui/chat";
+import { terminalTool } from "@jordanpapaleo/voltron-ui/terminal";
+import { useMemo } from "react";
+import { chatBackend, chatStore } from "../../lib/chat";
 import { isNoteFont, NOTE_FONTS } from "../../lib/settings";
+import { terminalBackend } from "../../lib/terminal";
 import { THEMES } from "../../lib/themes";
 import { useSettingsStore } from "../../store/settings";
 import { useThemeStore } from "../../store/theme";
-import { useToolsStore } from "../../store/tools";
+import { reportError } from "../../store/toast";
 import { SyncTab } from "./SyncTab";
-import { ToolsTab } from "./ToolsTab";
 
 // ── Icon components ───────────────────────────────────────────────────────────
 // Inline SVGs keep this component self-contained with no icon library dependency
@@ -181,23 +186,48 @@ function GeneralTab() {
   );
 }
 
+// ── Tool sections ────────────────────────────────────────────────────────────
+
+const toolIcon = (name: string) => <Icon icon={name} className="h-4 w-4" aria-hidden="true" />;
+
+/**
+ * Settings that come with Voltron's tools: the Chat tool brings Models, the
+ * Terminal tool brings Terminal. Only their `settings` are used here.
+ */
+function helmToolSettings() {
+  const chat = chatTool({
+    backend: chatBackend(),
+    store: chatStore(),
+    scope: "helm",
+    appName: "Helm",
+    onError: reportError,
+  });
+  const terminal = terminalTool({ backend: terminalBackend, scope: "helm" });
+  const tools: ToolDefinition[] = [
+    {
+      ...chat,
+      settings: chat.settings && { ...chat.settings, icon: toolIcon("uil:brackets-curly") },
+    },
+    {
+      ...terminal,
+      settings: terminal.settings && { ...terminal.settings, icon: toolIcon("uil:window") },
+    },
+  ];
+  return toolSettingsSections(tools);
+}
+
 // ── Dialog ───────────────────────────────────────────────────────────────────
 
 interface SettingsModalProps {
   onClose: () => void;
+  /** Section to show first, e.g. "models" (unknown ids fall back to the first). */
+  defaultSection?: string;
 }
 
-export function SettingsModal({ onClose }: SettingsModalProps) {
-  useEffect(() => () => useToolsStore.getState().resetSettingsSection(), []);
+export function SettingsModal({ onClose, defaultSection }: SettingsModalProps) {
+  const toolSections = useMemo(helmToolSettings, []);
   return (
-    <SettingsDialog onClose={onClose} defaultSection={useToolsStore.getState().settingsSection}>
-      <SettingsDialog.Section
-        id="tools"
-        label="Tools"
-        icon={<Icon icon="uil:wrench" className="h-4 w-4" aria-hidden="true" />}
-      >
-        <ToolsTab />
-      </SettingsDialog.Section>
+    <SettingsDialog onClose={onClose} defaultSection={defaultSection}>
       <SettingsDialog.Section id="typography" label="Typography" icon={<TypographyIcon />}>
         <TypographyTab />
       </SettingsDialog.Section>
@@ -214,6 +244,16 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
       >
         <SyncTab />
       </SettingsDialog.Section>
+      {toolSections.map((section) => (
+        <SettingsDialog.Section
+          key={section.id}
+          id={section.id}
+          label={section.label}
+          icon={section.icon}
+        >
+          {section.render()}
+        </SettingsDialog.Section>
+      ))}
     </SettingsDialog>
   );
 }

@@ -8,7 +8,7 @@ import { parseNote } from "../../lib/note-parser";
 import type { Project } from "../../lib/projects";
 import { DEFAULT_SETTINGS } from "../../lib/settings";
 import { tauriCommands } from "../../lib/tauri-commands";
-import { reloadHelmLeftDock } from "../../store/left-dock";
+import { helmLeftDock, reloadHelmLeftDock } from "../../store/left-dock";
 import { useNoteStore } from "../../store/notes";
 import { useProjectStore } from "../../store/projects";
 import { useSettingsStore } from "../../store/settings";
@@ -149,6 +149,9 @@ describe("dragging a note onto a folder or tag", () => {
 
   /** The whole left dock: Notes, All Notes, Vaults and Tags are separate windows. */
   function renderPanes() {
+    // Vaults is not in the default layout; add it from "+" as a user would.
+    const id = helmLeftDock.openTool({ id: "vaults" }, { groupId: "views" });
+    helmLeftDock.splitTab(id, "bottom", "views");
     render(<LeftPanel />);
   }
 
@@ -162,7 +165,7 @@ describe("dragging a note onto a folder or tag", () => {
     const handle = screen.getByRole("button", { name: /Beta/ });
     expect(windowOf(handle)).toBe("notes");
     expect(windowOf(dropTarget("folder:/vault/inbox"))).toBe("all-notes");
-    expect(windowOf(dropTarget("folder:/vault"))).toBe("vaults");
+    expect(windowOf(dropTarget("folder:/vault"))).toMatch(/^vaults/);
     expect(windowOf(dropTarget("tag:work"))).toBe("tags");
 
     // Folder in All Notes.

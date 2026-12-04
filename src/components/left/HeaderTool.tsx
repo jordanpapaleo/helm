@@ -13,7 +13,13 @@ export function HeaderTool() {
   return (
     <div className="flex flex-col">
       <div className="flex items-center gap-2 px-2 py-2 font-semibold">
-        <Icon icon="uil:anchor" className="h-5 w-5 text-primary" aria-hidden="true" />
+        <img
+          src="/app-icon.png"
+          alt=""
+          width={24}
+          height={24}
+          className="h-6 w-6 shrink-0 rounded-md"
+        />
         Helm
       </div>
       {scopedProject && (

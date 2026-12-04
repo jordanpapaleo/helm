@@ -7,11 +7,6 @@
 @source "../../node_modules/@jordanpapaleo/voltron-ui/dist";
 
 :root {
-  /* ── Editor typography — overridden at runtime by applySettings() */
-  --editor-font-size: 16px;
-  --editor-line-height: 1.7;
-  /* Note text only. Defaults to the same sans stack as the app chrome. */
-  --editor-font-family: var(--font-sans);
   --editor-max-width: 72ch;
 
   /* Single spacing unit used for all block-level bottom spacing */
@@ -118,7 +113,6 @@ input[type="range"] {
 body {
   background-color: var(--color-base-100);
   color: var(--color-base-content);
-  font-family: var(--font-sans);
   margin: 0;
 }
 
@@ -129,7 +123,7 @@ body {
 /* ── Prose — all text follows theme colors ───────────────────── */
 /* Note body face. More specific code/pre rules below keep --font-mono. */
 .prose {
-  font-family: var(--editor-font-family);
+  font-family: var(--vt-font-family);
 }
 .prose,
 .prose p,
@@ -635,7 +629,7 @@ ul[data-type="taskList"] ul[data-type="taskList"] {
    Page margins come from the native print settings (src-tauri/src/pdf.rs). */
 .print-root {
   display: none;
-  font-family: var(--editor-font-family);
+  font-family: var(--vt-font-family);
 }
 @page {
   background-color: var(--color-base-100);

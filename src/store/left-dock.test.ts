@@ -20,25 +20,42 @@ function windows(dock = createHelmLeftDock()) {
 }
 
 describe("helm left dock", () => {
-  it("stacks Header, Views, Vaults, Projects, All Notes, Tags and Notes top to bottom", () => {
+  it("puts the header on top, then a column of tools beside a full-height Notes", () => {
+    // Vaults is not in the default; it is still offered by "+".
     expect(windows()).toEqual([
       ["header"],
       ["views"],
-      ["vaults"],
       ["projects"],
       ["all-notes"],
       ["tags"],
       ["notes"],
     ]);
     const root = createHelmLeftDock().getState().layout.root;
-    expect(root.type).toBe("split");
-    if (root.type !== "split") return;
+    if (root.type !== "split") throw new Error("expected a split");
     expect(root.direction).toBe("column");
-    const sizes = root.sizes;
-    // The header and Views are small; Notes gets the most room.
-    expect(Math.max(...sizes)).toBe(sizes[6]);
-    expect(sizes[0]).toBe(Math.min(...sizes));
-    expect(sizes[1]).toBeLessThan(sizes[4] ?? 0);
+    const [header, body] = root.children;
+    expect(header).toEqual({ type: "pane", id: "header" });
+    if (body?.type !== "split") throw new Error("expected a row below the header");
+    expect(body.direction).toBe("row");
+    const [tools, notes] = body.children;
+    expect(notes).toEqual({ type: "pane", id: "notes" });
+    if (tools?.type !== "split") throw new Error("expected a column of tools");
+    expect(tools.direction).toBe("column");
+    expect(tools.children.map((c) => c.id)).toEqual(["views", "projects", "all-notes", "tags"]);
+    // Views small, Projects medium, All Notes and Tags larger.
+    const [views, projects, allNotes, tags] = tools.sizes as [number, number, number, number];
+    expect(views).toBeLessThan(projects);
+    expect(projects).toBeLessThan(allNotes);
+    expect(projects).toBeLessThan(tags);
+    expect(body.sizes[0]).toBeGreaterThan(0);
+    expect(body.sizes[1]).toBeGreaterThan(0);
+  });
+
+  it("still offers Vaults from + and puts it back as a window", () => {
+    const dock = createHelmLeftDock();
+    expect(windows(dock).flat()).not.toContain("vaults");
+    dock.openTool({ id: "vaults" });
+    expect(windows(dock).flat()).toContain("vaults");
   });
 
   it("offers every left tool, header first, and locks the header", () => {
@@ -102,7 +119,7 @@ describe("helm left dock", () => {
 
   it("starts from the default stack when the saved dock is unreadable", () => {
     localStorage.setItem(LEFT_DOCK_KEY, "{not json");
-    expect(windows()).toHaveLength(7);
+    expect(windows()).toHaveLength(6);
   });
 
   it("focuses the Notes window, or adds it back when it was closed", () => {

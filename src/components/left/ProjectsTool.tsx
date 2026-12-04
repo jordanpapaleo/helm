@@ -20,7 +20,7 @@ import {
 } from "./folder-actions";
 import { useSidebarScope } from "./sidebar-scope";
 
-/** The Projects window's header action: "+" opens the New project dialog. */
+/** The Projects window's header action: a briefcase (not "+", which the Dock uses to add tools) opens the New project dialog. */
 export function NewProjectAction() {
   const { activeVault } = useSidebarScope();
   const [createOpen, setCreateOpen] = useState(false);
@@ -46,7 +46,7 @@ export function NewProjectAction() {
   return (
     <>
       <IconButton size="sm" label="New project" onClick={() => setCreateOpen(true)}>
-        <Icon icon="uil:plus" className="h-3.5 w-3.5" aria-hidden="true" />
+        <Icon icon="uil:briefcase" className="h-3.5 w-3.5" aria-hidden="true" />
       </IconButton>
       {createOpen && (
         <CreateProjectDialog

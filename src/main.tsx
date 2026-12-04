@@ -5,6 +5,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { QuickCapture } from "./components/QuickCapture";
 import { registerBundledIcons } from "./lib/bundled-icons";
+import { initTypography } from "./lib/typography";
 import "./styles/globals.css";
 
 // Unicons data has to be in memory before the first Icon render. The component
@@ -12,6 +13,9 @@ import "./styles/globals.css";
 registerBundledIcons();
 // The saved terminal settings (font, size) apply before the first render.
 applyTerminalSettings();
+// Note text follows the shared Typography setting; Helm's old saved font and sizes
+// are imported once.
+initTypography();
 
 // The quick-capture window loads the same bundle; route by window label.
 // Outside Tauri (plain-browser dev) there is no window metadata and

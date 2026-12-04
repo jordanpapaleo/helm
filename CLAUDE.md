@@ -33,7 +33,8 @@ src/
   main.tsx          # entry — routes by window label ("main" → App, "capture" → QuickCapture)
   components/
     editor/         # NoteEditor (TipTap), PropertyPanel, NoteHistoryModal, BacklinksPanel, WikiLink extension
-    layout/         # LeftColumn (sidebar), MainPanel
+    layout/         # AppShell, MainPanel, RightPanel
+    left/           # left-panel Dock tools: Header, Views, Vaults, Projects, All Notes, Tags, Notes
     settings/       # SettingsModal
     sidebar/        # TagTree, NewNoteButton
     ErrorBoundary.tsx   # app-wide render-crash fallback

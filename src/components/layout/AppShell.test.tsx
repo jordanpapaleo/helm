@@ -172,10 +172,14 @@ it("puts Settings in the left panel footer, and in the rail footer while closed"
   fireEvent.click(within(footer).getByRole("button", { name: "Settings" }));
   expect(screen.getByText("Settings dialog")).toBeInTheDocument();
   act(() => useUIStore.getState().setSettingsOpen(false));
+  expect(within(footer).getByRole("button", { name: "Archive" })).toBeInTheDocument();
+  expect(within(footer).getByRole("button", { name: "Trash" })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Toggle left panel" }));
   const railFooter = document.querySelector("[data-vt-rail-footer]");
   if (!(railFooter instanceof HTMLElement)) throw new Error("no rail footer");
   fireEvent.click(within(railFooter).getByRole("button", { name: "Settings" }));
   expect(screen.getByText("Settings dialog")).toBeInTheDocument();
+  expect(within(railFooter).queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
+  expect(within(railFooter).queryByRole("button", { name: "Trash" })).not.toBeInTheDocument();
 });

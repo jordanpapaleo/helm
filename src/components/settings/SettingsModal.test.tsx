@@ -19,33 +19,27 @@ function openGeneralTab() {
   fireEvent.click(screen.getByRole("tab", { name: "General" }));
 }
 
-describe("SettingsModal note font", () => {
-  it("round-trips the choice and Restore Defaults clears it", () => {
+describe("SettingsModal typography", () => {
+  it("uses the shared Typography section, which writes the shared values", () => {
     render(<SettingsModal onClose={() => {}} />);
     fireEvent.click(screen.getByRole("tab", { name: "Typography" }));
-
     const font = screen.getByLabelText("Font");
     expect(font.tagName).toBe("SELECT");
-    font.focus();
-    expect(font).toHaveFocus();
-    expect(font).toHaveValue("system");
-
     fireEvent.change(font, { target: { value: "serif" } });
-    expect(useSettingsStore.getState().settings.noteFont).toBe("serif");
-    expect(JSON.parse(localStorage.getItem("helm-settings") ?? "{}").noteFont).toBe("serif");
-    expect(document.documentElement.style.getPropertyValue("--editor-font-family")).toContain(
+    expect(document.documentElement.style.getPropertyValue("--vt-font-family")).toContain(
       "Georgia",
     );
-
-    fireEvent.change(font, { target: { value: "papyrus" } });
-    expect(useSettingsStore.getState().settings.noteFont).toBe("serif");
+    expect(screen.getByRole("slider", { name: /font size/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /line height/i })).toBeInTheDocument();
+    expect(screen.getByText(/px/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Restore Defaults" }));
-    expect(useSettingsStore.getState().settings.noteFont).toBe(DEFAULT_SETTINGS.noteFont);
-    expect(font).toHaveValue("system");
-    expect(JSON.parse(localStorage.getItem("helm-settings") ?? "{}").noteFont).toBe("system");
-    expect(document.documentElement.style.getPropertyValue("--editor-font-family")).toBe(
-      "var(--font-sans)",
+    expect(document.documentElement.style.getPropertyValue("--vt-font-family")).toContain(
+      "--font-sans",
+    );
+    // Helm's own settings blob no longer carries typography.
+    expect(JSON.parse(localStorage.getItem("helm-settings") ?? "{}")).not.toHaveProperty(
+      "noteFont",
     );
   });
 });
@@ -59,33 +53,28 @@ describe("SettingsModal layout", () => {
       "vertical",
     );
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "General",
       "Typography",
       "Themes",
-      "General",
-      "Sync",
       "Models",
       "Terminal",
+      "Sync",
     ]);
-    fireEvent.click(screen.getByRole("tab", { name: "Typography" }));
-    expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
-    expect(screen.getByText("The quick brown fox jumps over the lazy dog.")).toBeInTheDocument();
-    for (const name of ["Font Size", "Line Height"]) {
-      expect(screen.getByRole("slider", { name })).toBeInTheDocument();
-    }
+    // Opens on General.
+    expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument();
   });
 
   it("has no Tools section", () => {
     render(<SettingsModal onClose={() => {}} />);
     expect(screen.queryByRole("tab", { name: "Tools" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "General",
       "Typography",
       "Themes",
-      "General",
-      "Sync",
       "Models",
       "Terminal",
+      "Sync",
     ]);
-    expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
   });
 
   it("uses the shared theme picker, light themes first", () => {

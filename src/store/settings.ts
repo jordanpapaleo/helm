@@ -1,9 +1,9 @@
 /**
- * Settings store — manages typography and layout preferences.
- * Persists settings to localStorage and applies them globally on change.
+ * Settings store — General preferences, persisted to localStorage.
+ * (Typography is the shared Voltron setting; see lib/typography.ts.)
  */
 import { create } from "zustand";
-import { applySettings, DEFAULT_SETTINGS, normalizeSettings, type Settings } from "../lib/settings";
+import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from "../lib/settings";
 
 const STORAGE_KEY = "helm-settings";
 
@@ -40,7 +40,6 @@ interface SettingsStore {
  */
 export const useSettingsStore = create<SettingsStore>(() => {
   const initial = loadPersistedSettings();
-  applySettings(initial);
 
   return {
     settings: initial,
@@ -48,13 +47,11 @@ export const useSettingsStore = create<SettingsStore>(() => {
       useSettingsStore.setState((state) => {
         const next = { ...state.settings, ...patch };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        applySettings(next);
         return { settings: next };
       });
     },
     resetSettings: () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS));
-      applySettings(DEFAULT_SETTINGS);
       useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
     },
   };

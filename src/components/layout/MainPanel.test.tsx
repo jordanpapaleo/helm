@@ -1887,7 +1887,7 @@ describe("MarkdownTextarea replace", () => {
   it("uses the note font variable instead of a fixed monospace face", () => {
     render(<MarkdownTextarea noteId="n1" vaultPath="/vault" content="hello" onSave={vi.fn()} />);
     expect(screen.getByDisplayValue("hello")).toHaveStyle({
-      fontFamily: "var(--editor-font-family)",
+      fontFamily: "var(--vt-font-family)",
     });
   });
 

@@ -9,7 +9,7 @@
  *
  * This deliberately measures nothing about the caret. Working out a textarea
  * caret's pixel coordinates needs a mirror element that duplicates font metrics
- * living in CSS custom properties (`--editor-font-size`, `--editor-line-height`),
+ * living in CSS custom properties (`--vt-font-size`, `--vt-line-height`),
  * which the settings panel changes at runtime — so it rots. Scroll fraction needs
  * only `scrollTop`, `scrollHeight`, and `clientHeight`, which every scroller
  * reports directly.

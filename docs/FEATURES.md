@@ -76,7 +76,7 @@ A TipTap-based rich markdown editor with:
 - **Locked notes**: When a note is locked, the editor becomes read-only; archive and delete are hidden
 - **Unmanaged notes**: The header hides State, Urgent, and Important (Blocked is edited in Properties), and marking a note unmanaged clears all four fields
 
-The editor respects the user's typography settings (note font, font size, line height) and applies them in real time.
+The editor follows the shared Typography setting (font, font size, line height) and applies it in real time.
 
 ### Export to PDF
 
@@ -101,9 +101,10 @@ The left panel is a dock of windows, stacked top to bottom by default. Each wind
 - **Views**: Dashboard, Eisenhower, Kanban, and Link
 - **Vaults**: Add, remove, and select vaults; drag a note onto the active vault to move it to the vault root
 - **Projects**: The active vault's projects and their sections; **New project** (+) in the window header creates one
-- **All Notes**: All Notes, the folder tree (**New folder** in the window header; create, rename, delete, New Note Here; drag a note onto a folder to move it), then Archive and Trash
+- **All Notes**: All Notes, the folder tree (**New folder** in the window header; create, rename, delete, New Note Here; drag a note onto a folder to move it)
 - **Tags**: Hierarchical tag view with counts; click a tag to filter notes; drag a note onto a tag to add it
 - **Notes**: The filtered notes, pinned first, then most recently updated, with a search box that matches title, tags, and body, and New note. Choosing a vault, folder, tag, Archive, or Trash focuses this window, or adds it back if it was closed.
+- **Archive and Trash**: Icon buttons in the panel's footer beside the gear (hidden when the panel is collapsed); counts show in the tooltip, Trash right-click offers Restore all and Delete all
 - **Settings**: The gear in the panel's footer (always there, below the windows): typography, themes, general preferences, sync, and tools
 
 ### Dashboard
@@ -188,7 +189,8 @@ All themes are applied globally via CSS custom properties. Theme selection is pe
 User preferences accessible from the sidebar:
 
 - **Typography**:
-  - Note font: System, Serif, or Mono
+  - Applies to the whole app, notes included
+  - Font: System, Serif, or Mono
   - Font size: 12–24 px (default 16 px)
   - Line height: 1.2–2.2 (default 1.7)
   - Live preview in editor while adjusting
@@ -329,7 +331,7 @@ Helm uses Zustand for all global state, split into four focused stores:
    - Method: `setTheme` (persists to localStorage)
 
 4. **settings store** (`src/store/settings.ts`):
-   - Font size, line height, line width
+   - General preferences (typography is the shared Voltron setting, `src/lib/typography.ts`)
    - Method: `updateSettings` and `resetSettings` (persist to localStorage)
 
 State updates trigger store subscribers (React components) to re-render via hooks.
@@ -347,10 +349,10 @@ src/
     layout/
       MainPanel.tsx         # Editor + property panel
     left/
-      LeftPanel.tsx         # Left dock: Header, Views, Vaults, Projects, All Notes, Tags, Notes tools
+      LeftPanel.tsx         # Left dock: Header, Views, Projects, All Notes, Tags, Notes tools (Vaults from "+")
     QuickOpen.tsx           # ⌘P Go to Note palette (main window only)
     settings/
-      SettingsModal.tsx     # Typography, theme, and Git sync controls
+      SettingsModal.tsx     # General, Typography, Themes, Models, Terminal and Git sync sections
       SyncTab.tsx           # Per-vault remote connect, pull, and push
     sidebar/
       NewNoteButton.tsx     # Create a note
@@ -360,7 +362,7 @@ src/
   lib/
     note-parser.ts        # parseNote, serializeNote, extractWikiLinks, extractInlineTags
     themes.ts             # Theme definitions and applyTheme
-    settings.ts           # Settings interface and applySettings
+    settings.ts           # Settings interface and note content style
     search.ts             # Full-text search index and searchNotes
     quick-open.ts         # ⌘P palette ranking (recent notes, title-first search) and folder labels
     tauri-commands.ts     # Bindings to Tauri Rust backend (file I/O, vault ops)
@@ -369,7 +371,7 @@ src/
     notes.ts              # Zustand store for notes and tag tree
     ui.ts                 # Zustand store for view selection
     theme.ts              # Zustand store for theme, persisted to localStorage
-    settings.ts           # Zustand store for typography settings, persisted
+    settings.ts           # Zustand store for general settings, persisted
   styles/
     globals.css           # CSS custom properties, base styles
   types/

@@ -13,6 +13,7 @@ import { helmLayout, helmPanes } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
 import { useUIStore, type View } from "../../store/ui";
 import { DuplicateIdsAlert } from "../DuplicateIdsAlert";
+import { ArchiveTrashButtons } from "../left/ArchiveTrashButtons";
 import { LeftPanel } from "../left/LeftPanel";
 import { QuickOpen } from "../QuickOpen";
 import { SettingsModal } from "../settings/SettingsModal";
@@ -80,7 +81,12 @@ export function AppShell() {
         <SidePanel
           {...layout.panel("left")}
           collapsed={<CollapsedSidebar />}
-          footer={<SettingsButton onClick={() => setSettingsOpen(true)} />}
+          footer={
+            <>
+              <SettingsButton onClick={() => setSettingsOpen(true)} />
+              <ArchiveTrashButtons />
+            </>
+          }
         >
           <LeftPanel />
         </SidePanel>

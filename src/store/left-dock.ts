@@ -3,8 +3,10 @@
 // moved, split and brought back with "+".
 import {
   createDock,
+  type DockState,
   type DockStore,
   groupIds,
+  type LayoutNode,
   stackLayout,
   type ToolConfig,
 } from "@jordanpapaleo/voltron-ui";
@@ -31,11 +33,57 @@ export const LEFT_TOOLS = [
   NOTES_TOOL,
 ];
 
+/** The tools in the default left column, top to bottom (Vaults is "+" only). */
+const DEFAULT_COLUMN = [VIEWS_TOOL, PROJECTS_TOOL, ALL_NOTES_TOOL, TAGS_TOOL];
+/** Seeded heights for DEFAULT_COLUMN: Views small, Projects medium, the rest larger. */
+const COLUMN_RATIOS = [1, 3, 5, 5];
+/** The column's share of the width; Notes takes the rest. */
+const COLUMN_SHARE = 0.5;
+
 /**
- * Seeded heights, one per LEFT_TOOLS entry: Views small, Notes largest. The
- * header's entry is a placeholder: a locked window sizes to its content.
+ * The default layout: the locked header across the top, and below it two
+ * columns side by side, the tools stacked on the left and Notes full height on
+ * the right.
  */
-const DEFAULT_RATIOS = [1, 5, 4, 4, 6, 4, 11];
+function defaultLayout(): DockState {
+  const column = stackLayout(
+    DEFAULT_COLUMN.map((tool) => ({ id: tool, tool })),
+    COLUMN_RATIOS,
+  );
+  const { root: columnRoot } = column.layout;
+  const body: LayoutNode = {
+    type: "split",
+    id: "body",
+    direction: "row",
+    children: [
+      { ...columnRoot, id: "tools" },
+      { type: "pane", id: NOTES_TOOL },
+    ],
+    sizes: [COLUMN_SHARE, 1 - COLUMN_SHARE],
+  };
+  return {
+    layout: {
+      root: {
+        type: "split",
+        id: "stack",
+        direction: "column",
+        // The header sizes to its content; this ratio is ignored.
+        children: [{ type: "pane", id: HEADER_TOOL }, body],
+        sizes: [0.1, 0.9],
+      },
+      activeId: NOTES_TOOL,
+      maximizedId: null,
+    },
+    groups: {
+      ...column.groups,
+      [HEADER_TOOL]: { tabs: [HEADER_TAB], activeTabId: HEADER_TOOL },
+      [NOTES_TOOL]: {
+        tabs: [{ id: NOTES_TOOL, tool: NOTES_TOOL }],
+        activeTabId: NOTES_TOOL,
+      },
+    },
+  };
+}
 
 /**
  * Which tools may go in which region, in "+" order. The right panel's pinned
@@ -51,10 +99,7 @@ export const HEADER_TAB = { id: HEADER_TOOL, tool: HEADER_TOOL };
 export function createHelmLeftDock(): DockStore {
   const dock = createDock({
     storageKey: LEFT_DOCK_KEY,
-    initial: stackLayout(
-      LEFT_TOOLS.map((tool) => ({ id: tool, tool })),
-      DEFAULT_RATIOS,
-    ),
+    initial: defaultLayout(),
     locked: [HEADER_TAB],
   });
   // A saved window of a tool Helm no longer offers is dropped.

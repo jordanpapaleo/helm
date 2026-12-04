@@ -1,3 +1,4 @@
+import { getTypography, setTypography } from "@jordanpapaleo/voltron-ui";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -19,10 +20,9 @@ import {
 import { applyEditorShortcut, isEditorShortcutId } from "./lib/editor-shortcuts";
 import { openHelmRepository } from "./lib/helm-repository";
 import { flushPendingSaves } from "./lib/pending-saves";
-import { DEFAULT_SETTINGS } from "./lib/settings";
 import { tauriCommands } from "./lib/tauri-commands";
+import { HELM_TYPOGRAPHY_DEFAULTS } from "./lib/typography";
 import { createCloseHandler } from "./lib/window-close";
-import { useSettingsStore } from "./store/settings";
 import { useThemeStore } from "./store/theme";
 import { reportError, useToastStore } from "./store/toast";
 import { useUIStore } from "./store/ui";
@@ -135,12 +135,12 @@ export default function App() {
       );
       fns.push(
         await listen<string>("font-size-change", (e) => {
-          const { settings, updateSettings } = useSettingsStore.getState();
-          if (e.payload === "reset") updateSettings({ fontSize: DEFAULT_SETTINGS.fontSize });
+          const { fontSize } = getTypography();
+          if (e.payload === "reset") setTypography({ fontSize: HELM_TYPOGRAPHY_DEFAULTS.fontSize });
           else if (e.payload === "increase")
-            updateSettings({ fontSize: Math.min(FONT_MAX, settings.fontSize + 1) });
+            setTypography({ fontSize: Math.min(FONT_MAX, fontSize + 1) });
           else if (e.payload === "decrease")
-            updateSettings({ fontSize: Math.max(FONT_MIN, settings.fontSize - 1) });
+            setTypography({ fontSize: Math.max(FONT_MIN, fontSize - 1) });
         }),
       );
 

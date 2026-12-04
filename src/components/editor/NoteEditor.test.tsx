@@ -63,7 +63,7 @@ describe("NoteEditor — opening a note must not schedule a save", () => {
   it("applies the note font variable on the editor surface", () => {
     render(<NoteEditor note={makeNote()} onSave={vi.fn()} />);
     expect(document.querySelector(".ProseMirror")?.getAttribute("style")).toContain(
-      "font-family: var(--editor-font-family)",
+      "font-family: var(--vt-font-family)",
     );
   });
 

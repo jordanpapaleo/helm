@@ -66,17 +66,9 @@ beforeEach(() => {
 });
 
 describe("left panel dock", () => {
-  it("shows Header, Views, Vaults, Projects, All Notes, Tags and Notes top to bottom", () => {
+  it("shows the Header, then Views, Projects, All Notes and Tags beside Notes (no Vaults)", () => {
     render(<LeftPanel />);
-    expect(windowNames()).toEqual([
-      "Helm",
-      "Views",
-      "Vaults",
-      "Projects",
-      "All Notes",
-      "Tags",
-      "Notes",
-    ]);
+    expect(windowNames()).toEqual(["Helm", "Views", "Projects", "All Notes", "Tags", "Notes"]);
     // Stacked single-tab windows use the compact label header.
     expect(windowFrame("Notes")).toHaveAttribute("data-vt-dock-header", "compact");
     expect(screen.queryByText("Folders")).not.toBeInTheDocument();
@@ -136,7 +128,7 @@ describe("left panel dock", () => {
 
   it("keeps the header when every other window is closed, and + brings windows back", () => {
     render(<LeftPanel />);
-    for (const name of ["Views", "Vaults", "Projects", "All Notes", "Tags", "Notes"]) {
+    for (const name of ["Views", "Projects", "All Notes", "Tags", "Notes"]) {
       fireEvent.click(screen.getByRole("button", { name: `Close ${name}` }));
     }
     expect(windowNames()[0]).toBe("Helm");

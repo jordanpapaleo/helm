@@ -1,6 +1,7 @@
 import { Icon } from "@iconify/react";
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import { isArchived } from "../../lib/archive";
+import { openExternalUrl } from "../../lib/open-external";
 import {
   isProjectMember,
   normalizeProjectLink,
@@ -32,22 +33,6 @@ function statusLabel(status: ProjectStatus): string {
   if (status === "paused") return "Paused";
   if (status === "done") return "Done";
   return "Active";
-}
-
-function openExternalUrl(url: string) {
-  const tauri = (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
-  const openInBrowser = () => {
-    try {
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch {
-      // jsdom and a missing popup blocker both leave the href on the link.
-    }
-  };
-  if (!tauri) {
-    openInBrowser();
-    return;
-  }
-  void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(url)).catch(openInBrowser);
 }
 
 function followExternalLink(event: MouseEvent<HTMLAnchorElement>, url: string) {

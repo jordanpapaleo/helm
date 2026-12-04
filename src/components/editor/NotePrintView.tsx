@@ -1,15 +1,15 @@
-import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useRef } from "react";
+import {
+  isMermaidLanguage,
+  MarkdownEditor,
+  type MarkdownEditorHandle,
+  MermaidThemeOverride,
+} from "@jordanpapaleo/voltron-ui/markdown";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { isMermaidLanguage } from "../../lib/mermaid";
 import { printTheme } from "../../lib/pdf-export";
-import { NOTE_CONTENT_STYLE } from "../../lib/settings";
 import { useThemeStore } from "../../store/theme";
 import type { Note } from "../../types/note";
-import { richCodeBlock } from "./CodeBlockView";
-import { markdownExtensions } from "./extensions";
 import { InlineTagExtension } from "./InlineTag";
-import { MermaidThemeOverride } from "./MermaidPreview";
 import { WikiLinkExtension } from "./WikiLink";
 
 interface NotePrintViewProps {
@@ -30,17 +30,10 @@ export function NotePrintView({ note, onReady }: NotePrintViewProps) {
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
 
-  const editor = useEditor({
-    extensions: [...markdownExtensions(richCodeBlock()), InlineTagExtension, WikiLinkExtension],
-    content: note.content,
-    editable: false,
-    editorProps: {
-      attributes: {
-        class: "prose max-w-none w-full text-[var(--color-text)]",
-        style: NOTE_CONTENT_STYLE,
-      },
-    },
-  });
+  const extensions = useMemo(() => [InlineTagExtension, WikiLinkExtension], []);
+  // The same shared editor the note view uses, read-only.
+  const [handle, setHandle] = useState<MarkdownEditorHandle | null>(null);
+  const editor = handle?.editor ?? null;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -57,8 +50,8 @@ export function NotePrintView({ note, onReady }: NotePrintViewProps) {
     let frame = 0;
     const check = () => {
       if (settled) return;
-      if (root.querySelectorAll(".mermaid-preview").length < expected) return;
-      if (root.querySelector('.mermaid-preview[data-state="pending"]')) return;
+      if (root.querySelectorAll(".vt-md-mermaid").length < expected) return;
+      if (root.querySelector('.vt-md-mermaid[data-state="pending"]')) return;
       settled = true;
       observer.disconnect();
       // Fonts and the injected SVGs must be laid out before the page is printed.
@@ -86,7 +79,15 @@ export function NotePrintView({ note, onReady }: NotePrintViewProps) {
     <div ref={rootRef} className="print-root" data-theme={theme.id} aria-hidden="true">
       <h1 className="print-title">{note.frontmatter.title || "Untitled"}</h1>
       <MermaidThemeOverride.Provider value={theme}>
-        <EditorContent editor={editor} />
+        <MarkdownEditor
+          value={note.content}
+          readOnly
+          extensions={extensions}
+          onReady={setHandle}
+          label={`${note.frontmatter.title || "Untitled"} print`}
+          className="h-auto"
+          contentClassName="prose max-w-none w-full text-[var(--color-text)]"
+        />
       </MermaidThemeOverride.Provider>
     </div>,
     document.body,

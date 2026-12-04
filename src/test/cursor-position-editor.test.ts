@@ -1,21 +1,22 @@
-import type { AnyExtension } from "@tiptap/core";
-import Placeholder from "@tiptap/extension-placeholder";
-import { describe, expect, it } from "vitest";
-import { BlockCommands } from "../components/editor/BlockCommands";
-import { ClearMarksOnEnter, HeadingKeyboardFix } from "../components/editor/editor-keyboard";
-import { CodeBlockGapCursor } from "../components/editor/extensions";
-import { FindReplaceExtension } from "../components/editor/findReplaceExtension";
-import { InlineTagExtension } from "../components/editor/InlineTag";
-import { MermaidSourceExtension } from "../components/editor/MermaidSource";
-import { WikiLinkExtension } from "../components/editor/WikiLink";
 import {
+  BlockCommands,
+  ClearMarksOnEnter,
+  CodeBlockGapCursor,
   docPositionToTextOffset,
   docTextLength,
+  FindReplaceExtension,
+  HeadingKeyboardFix,
+  MermaidSourceExtension,
   markdownIndexToTextOffset,
   markdownTextLength,
   textOffsetToDocPosition,
   textOffsetToMarkdownIndex,
-} from "../lib/cursor-position";
+} from "@jordanpapaleo/voltron-ui/markdown";
+import type { AnyExtension } from "@tiptap/core";
+import Placeholder from "@tiptap/extension-placeholder";
+import { describe, expect, it } from "vitest";
+import { InlineTagExtension } from "../components/editor/InlineTag";
+import { WikiLinkExtension } from "../components/editor/WikiLink";
 import { makeEditor } from "./editor-harness";
 
 /**

@@ -1,5 +1,5 @@
+import { getEditorMarkdown, unescapeWikiLinks } from "@jordanpapaleo/voltron-ui/markdown";
 import { describe, expect, it } from "vitest";
-import { getEditorMarkdown, unescapeWikiLinks } from "../components/editor/extensions";
 import { extractWikiLinks } from "../lib/note-parser";
 import { makeEditor } from "./editor-harness";
 

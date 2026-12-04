@@ -12,8 +12,41 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(async () => ({
   // voltronDevReload: reload when the linked Voltron UI stylesheet changes (dev only).
   plugins: [react(), tailwindcss(), voltronDevReload()],
-  // Voltron UI is linked from ../voltron-ui during development; use one React.
-  resolve: { dedupe: ["react", "react-dom", "@tauri-apps/api"] },
+  // Voltron UI is linked from ../voltron-ui during development; use one React,
+  // and one TipTap/ProseMirror: Helm's own editor extensions (WikiLink,
+  // InlineTag) must share the `markdown` entry's @tiptap/core and prosemirror.
+  resolve: {
+    dedupe: [
+      "react",
+      "react-dom",
+      "@tauri-apps/api",
+      "@tiptap/core",
+      "@tiptap/pm",
+      "@tiptap/react",
+      "@tiptap/starter-kit",
+      "@tiptap/extension-code-block-lowlight",
+      "@tiptap/extension-highlight",
+      "@tiptap/extension-image",
+      "@tiptap/extension-paragraph",
+      "@tiptap/extension-placeholder",
+      "@tiptap/extension-table",
+      "@tiptap/extension-table-cell",
+      "@tiptap/extension-table-header",
+      "@tiptap/extension-table-row",
+      "@tiptap/extension-task-item",
+      "@tiptap/extension-task-list",
+      "tiptap-markdown",
+      "markdown-it",
+      "markdown-it-task-lists",
+      "lowlight",
+      "mermaid",
+      "dompurify",
+      "prosemirror-model",
+      "prosemirror-state",
+      "prosemirror-view",
+      "prosemirror-transform",
+    ],
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

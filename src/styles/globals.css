@@ -31,48 +31,6 @@
   /* Muted text = base-content at 60% — correct on any base background */
   --color-text-muted: color-mix(in oklab, var(--color-base-content) 60%, transparent);
 
-  /* ── Syntax highlighting — semantic palette blended toward base-content   ── */
-  /* color-mix pushes each color toward the theme's text color so it stays  */
-  /* readable on both light (dark base-content) and dark (light base-content) */
-  /* Tweak --syntax-blend to control vibrancy: higher = more color, lower = safer contrast */
-  --syntax-blend: 70%;
-  --color-syntax-comment: var(--color-text-muted);
-  --color-syntax-keyword: color-mix(
-    in oklch,
-    var(--color-primary) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-number: color-mix(
-    in oklch,
-    var(--color-warning) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-string: color-mix(
-    in oklch,
-    var(--color-success) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-function: color-mix(
-    in oklch,
-    var(--color-accent) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-variable: color-mix(
-    in oklch,
-    var(--color-secondary) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-builtin: color-mix(
-    in oklch,
-    var(--color-info) var(--syntax-blend),
-    var(--color-base-content)
-  );
-  --color-syntax-meta: var(--color-text-muted);
-  /* Punctuation ({} [] () , : ; etc.) gets the same color as body text — no blending needed.
-     Using base-content directly gives full contrast in both light and dark without looking
-     like a "special" token. Overridable per-theme if a subtler value is preferred. */
-  --color-syntax-punctuation: var(--color-base-content);
-
   /* DaisyUI structural tokens. Theme blocks only set colors. Without these,
      toggles, joins, buttons, dropdowns, and badges collapse: border width,
      corner radius, depth, and noise all read these variables with no fallback.
@@ -165,7 +123,8 @@ body {
   padding: 0.1em 0.35em;
   font-size: 0.88em;
   font-family: var(--font-mono);
-  color: var(--color-syntax-string);
+  /* Same blend as the editor's string tokens (voltron.css). */
+  color: color-mix(in oklch, var(--color-success) 70%, var(--color-base-content));
 }
 .prose :where(code):not(pre code)::before,
 .prose :where(code):not(pre code)::after {
@@ -198,93 +157,6 @@ body {
   padding: 0;
   color: var(--color-base-content);
   font-size: inherit;
-}
-
-/* ── Code block node view ───────────────────────────────────── */
-.code-block-node-view {
-  position: relative;
-  display: block;
-}
-.code-block-node-view pre {
-  /* Override symmetric base padding so the top clears the absolutely-positioned
-     language bar (~0.5rem offset + ~0.7rem bar height ≈ 1.2rem) while keeping
-     top and bottom visually equal. 1.75rem gives ~0.55rem breathing room above
-     the first line of code without over-padding. */
-  padding-top: 1.75rem !important;
-  padding-bottom: 1.75rem !important;
-}
-.code-block-lang-bar {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.75rem;
-  z-index: 1;
-  display: flex;
-  gap: 0.75rem;
-}
-.code-block-lang-btn {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--color-base-content);
-  opacity: 0.35;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-  transition: opacity 0.15s;
-}
-.code-block-lang-btn:hover {
-  opacity: 0.75;
-}
-.code-block-lang-btn:focus-visible {
-  opacity: 1;
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-.code-block-lang-empty {
-  font-style: italic;
-}
-.code-block-lang-editing {
-  position: relative;
-}
-.code-block-lang-input {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--color-base-content);
-  background: var(--color-base-300, var(--color-base-200));
-  border: 1px solid var(--color-accent);
-  border-radius: 4px;
-  padding: 0.15em 0.4em;
-  outline: none;
-  width: 7rem;
-}
-.code-block-lang-dropdown {
-  position: absolute;
-  top: calc(100% + 2px);
-  right: 0;
-  list-style: none;
-  margin: 0;
-  padding: 0.25rem 0;
-  background: var(--color-surface, var(--color-base-200));
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  min-width: 8rem;
-  z-index: 50;
-}
-.code-block-lang-option {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  padding: 0.25rem 0.6rem;
-  cursor: pointer;
-  color: var(--color-base-content);
-  opacity: 0.75;
-}
-.code-block-lang-option:hover,
-.code-block-lang-option.active {
-  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  opacity: 1;
 }
 
 /* ── Highlight mark (==text==) ──────────────────────────────── */
@@ -372,25 +244,6 @@ input[type="checkbox"]:not(.toggle):not(ul[data-type="taskList"] li > label inpu
   accent-color: var(--color-accent);
 }
 
-/* Editor-mode join sits in a gray rounded tray. The selected side is a white
-   raised pill; the other side is plain text on the tray. */
-.note-heading-mode .btn {
-  --btn-shadow: 0 0 0 0 transparent;
-  border-radius: 9999px;
-}
-.note-heading-mode .btn[aria-pressed="false"] {
-  --btn-bg: transparent;
-  --btn-fg: var(--color-text-muted);
-  --btn-border: transparent;
-  box-shadow: none;
-}
-.note-heading-mode .btn[aria-pressed="true"] {
-  --btn-bg: var(--color-base-100);
-  --btn-fg: var(--color-base-content);
-  --btn-border: transparent;
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-base-content) 18%, transparent);
-}
-
 /* Same gap as .toggle: DaisyUI rounds the status dot with --radius-selector
    and shades it with --depth. A full radius keeps it a circle in every theme. */
 .status {
@@ -457,6 +310,21 @@ ul[data-type="taskList"] ul[data-type="taskList"] {
   padding-left: 1.25rem;
 }
 
+/* ── Shared markdown editor (Voltron `markdown` entry) ───────── */
+/* Code blocks, Mermaid, find highlights, the gap cursor and code colouring
+   come from voltron.css (vt-md-*). Helm keeps its prose look: the note text
+   follows Settings › Typography over Tailwind Typography's sizes. */
+.vt-md .prose {
+  font-family: var(--vt-font-family);
+  font-size: var(--vt-font-size);
+  line-height: var(--vt-line-height);
+}
+/* The pinned (send to side) pane is narrow: tighter padding, the title
+   sits in the editor's `before` slot with its own. */
+.helm-pinned-editor {
+  --vt-md-padding: 0 1rem 0.75rem;
+}
+
 /* ── Wiki links [[Note Title]] ──────────────────────────────── */
 .wikilink-ref {
   color: var(--color-accent);
@@ -487,139 +355,6 @@ ul[data-type="taskList"] ul[data-type="taskList"] {
   max-width: 100%;
   border-radius: 8px;
   padding: 0.5rem 0;
-}
-
-/* ── Lowlight / highlight.js syntax tokens ──────────────────── */
-.hljs-comment,
-.hljs-quote {
-  color: var(--color-syntax-comment);
-  font-style: italic;
-}
-.hljs-keyword,
-.hljs-selector-tag {
-  color: var(--color-syntax-keyword);
-}
-.hljs-number,
-.hljs-literal {
-  color: var(--color-syntax-number);
-}
-.hljs-string,
-.hljs-doctag {
-  color: var(--color-syntax-string);
-}
-.hljs-title,
-.hljs-section,
-.hljs-type {
-  color: var(--color-syntax-function);
-}
-.hljs-variable,
-.hljs-template-variable,
-.hljs-attr {
-  color: var(--color-syntax-variable);
-}
-.hljs-built_in,
-.hljs-builtin-name {
-  color: var(--color-syntax-builtin);
-}
-.hljs-tag,
-.hljs-name {
-  color: var(--color-syntax-variable);
-}
-.hljs-attribute {
-  color: var(--color-syntax-number);
-}
-.hljs-symbol,
-.hljs-bullet,
-.hljs-link {
-  color: var(--color-syntax-string);
-}
-.hljs-meta {
-  color: var(--color-syntax-meta);
-}
-.hljs-punctuation {
-  color: var(--color-syntax-punctuation);
-}
-
-/* ── ProseMirror gap cursor ─────────────────────────────────── */
-/* Canonical gapcursor styles (from prosemirror-gapcursor) so the caret is
-   visible when it lands in a gap where no text can go — e.g. between two
-   adjacent code blocks. Theme-aware: the caret uses --color-base-content so it
-   shows in both light and dark themes instead of the plugin default black. */
-.ProseMirror-gapcursor {
-  display: none;
-  pointer-events: none;
-  position: absolute;
-}
-.ProseMirror-gapcursor::after {
-  content: "";
-  display: block;
-  position: absolute;
-  top: -2px;
-  width: 20px;
-  border-top: 1px solid var(--color-base-content);
-  animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
-}
-@keyframes ProseMirror-cursor-blink {
-  to {
-    visibility: hidden;
-  }
-}
-.ProseMirror-focused .ProseMirror-gapcursor {
-  display: block;
-}
-
-.find-replace-highlight {
-  background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
-  border-radius: 2px;
-}
-.find-replace-highlight-active {
-  background-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
-}
-
-/* ── Mermaid diagrams ───────────────────────────────────────── */
-/* Hidden, not removed: ProseMirror needs the contentDOM to stay mounted. */
-.code-block-node-view pre.code-block-source-collapsed {
-  position: absolute;
-  height: 0;
-  padding: 0 !important;
-  margin: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-.mermaid-preview {
-  cursor: pointer;
-  border-radius: 6px;
-  background: var(--color-base-200);
-  padding: 1rem;
-  margin: 0.5rem 0 1rem;
-  overflow-x: auto;
-}
-.mermaid-preview-svg svg {
-  display: block;
-  margin: 0 auto;
-  max-width: 100%;
-  height: auto;
-}
-.mermaid-preview-status {
-  font-size: 0.8rem;
-  opacity: 0.5;
-  text-align: center;
-}
-.mermaid-preview-error {
-  color: var(--color-error, #e5484d);
-}
-.mermaid-preview-error-title {
-  margin: 0 0 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: inherit;
-}
-.mermaid-preview-error-detail {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* ── PDF export ─────────────────────────────────────────────── */
@@ -654,14 +389,17 @@ ul[data-type="taskList"] ul[data-type="taskList"] {
     line-height: 1.2;
     color: var(--color-base-content);
   }
-  .print-root .code-block-lang-bar {
+  .print-root .vt-md-code-lang-bar {
     display: none;
   }
-  .print-root .mermaid-preview {
+  .print-root .vt-md-scroll {
+    overflow: visible;
+  }
+  .print-root .vt-md-mermaid {
     cursor: auto;
     overflow: visible;
   }
-  .print-root .mermaid-preview,
+  .print-root .vt-md-mermaid,
   .print-root pre,
   .print-root img {
     break-inside: avoid;

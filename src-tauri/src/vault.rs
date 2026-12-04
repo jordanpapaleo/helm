@@ -369,11 +369,44 @@ fn snapshot_note_impl(
     min_age_secs: u64,
     max_keep: usize,
 ) -> Result<(), String> {
-    let vault = validate_path(vault_path)?;
+    validate_path(vault_path)?;
     let src = validate_path(file_path)?;
     if !src.exists() {
         return Ok(()); // nothing to snapshot (new note)
     }
+    write_snapshot(vault_path, note_id, min_age_secs, max_keep, || {
+        fs::read(&src).map_err(|e| e.to_string())
+    })
+}
+
+/// Snapshot content Helm already holds for a note. Used when another process
+/// changed or deleted the file, so the previous version is no longer on disk.
+/// Same naming, coalescing, and pruning rules as `snapshot_note_impl`.
+fn snapshot_note_content_impl(
+    vault_path: &str,
+    note_id: &str,
+    content: &str,
+    min_age_secs: u64,
+    max_keep: usize,
+) -> Result<(), String> {
+    write_snapshot(vault_path, note_id, min_age_secs, max_keep, || {
+        Ok(content.as_bytes().to_vec())
+    })
+}
+
+/// Shared snapshot rules. `content` is only read once the coalescing window
+/// allows a snapshot. KEEP IN SYNC with mcp-server/history.ts.
+fn write_snapshot<F>(
+    vault_path: &str,
+    note_id: &str,
+    min_age_secs: u64,
+    max_keep: usize,
+    content: F,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<Vec<u8>, String>,
+{
+    let vault = validate_path(vault_path)?;
     let dir = history_dir(&vault, note_id)?;
 
     let existing = list_note_history_impl(vault_path, note_id)?;
@@ -387,7 +420,7 @@ fn snapshot_note_impl(
         }
     }
 
-    let content = fs::read(&src).map_err(|e| e.to_string())?;
+    let content = content()?;
     // Never older than the newest snapshot. A same-millisecond bump can sit
     // ahead of the clock; after prune frees that earlier name, reusing it
     // would make the newest file hold an older body. KEEP IN SYNC with
@@ -433,6 +466,25 @@ pub async fn snapshot_note(
         &vault_path,
         &note_id,
         &file_path,
+        min_age_secs.unwrap_or(HISTORY_MIN_AGE_SECS),
+        HISTORY_MAX_KEEP,
+    )
+}
+
+/// Snapshot content Helm last knew for a note whose file another process
+/// changed or deleted. Same defaults as `snapshot_note`: `min_age_secs`
+/// falls back to 300; pass `0` to force (external delete).
+#[tauri::command]
+pub async fn snapshot_note_content(
+    vault_path: String,
+    note_id: String,
+    content: String,
+    min_age_secs: Option<u64>,
+) -> Result<(), String> {
+    snapshot_note_content_impl(
+        &vault_path,
+        &note_id,
+        &content,
         min_age_secs.unwrap_or(HISTORY_MIN_AGE_SECS),
         HISTORY_MAX_KEEP,
     )
@@ -636,6 +688,102 @@ mod tests {
         let entries = list_note_history_impl(dir.to_str().unwrap(), "01ABC").unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "version one");
+    }
+
+    #[test]
+    fn snapshot_note_content_writes_the_given_content_without_a_file() {
+        // An external tool already replaced (or deleted) the file; Helm hands
+        // over the content it last knew.
+        let dir = temp_dir("snap-content-basic");
+        snapshot_note_content_impl(dir.to_str().unwrap(), "01ABC", "last known", 0, 50).unwrap();
+
+        let entries = list_note_history_impl(dir.to_str().unwrap(), "01ABC").unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "last known");
+    }
+
+    #[test]
+    fn snapshot_note_content_shares_the_coalescing_window_with_snapshot_note() {
+        let dir = temp_dir("snap-content-coalesce");
+        let note = dir.join("note.md");
+        fs::write(&note, "v1").unwrap();
+        snapshot_note_impl(
+            dir.to_str().unwrap(),
+            "01ABC",
+            note.to_str().unwrap(),
+            HISTORY_MIN_AGE_SECS,
+            50,
+        )
+        .unwrap();
+        snapshot_note_content_impl(
+            dir.to_str().unwrap(),
+            "01ABC",
+            "v2",
+            HISTORY_MIN_AGE_SECS,
+            50,
+        )
+        .unwrap();
+
+        let entries = list_note_history_impl(dir.to_str().unwrap(), "01ABC").unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "v1");
+    }
+
+    #[test]
+    fn snapshot_note_content_min_age_zero_forces_and_stays_newest() {
+        let dir = temp_dir("snap-content-force");
+        snapshot_note_content_impl(dir.to_str().unwrap(), "01ABC", "v1", 0, 50).unwrap();
+        snapshot_note_content_impl(dir.to_str().unwrap(), "01ABC", "v2", 0, 50).unwrap();
+
+        let entries = list_note_history_impl(dir.to_str().unwrap(), "01ABC").unwrap();
+        assert_eq!(entries.len(), 2);
+        assert!(entries[0].ts_ms > entries[1].ts_ms);
+        assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "v2");
+    }
+
+    #[test]
+    fn snapshot_note_content_prunes_to_max_keep() {
+        let dir = temp_dir("snap-content-prune");
+        for i in 0..5 {
+            snapshot_note_content_impl(dir.to_str().unwrap(), "01ABC", &format!("v{}", i), 0, 3)
+                .unwrap();
+        }
+        let entries = list_note_history_impl(dir.to_str().unwrap(), "01ABC").unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "v4");
+    }
+
+    #[test]
+    fn helm_save_then_agent_edits_keep_the_helm_version_and_coalesce_agents() {
+        // Helm save: pre-write snapshot of v0. Agent edit 10s later: Helm
+        // forces the text it saved (min age 0). A second agent edit uses the
+        // default window and is coalesced away.
+        let dir = temp_dir("snap-content-scenario");
+        let note = dir.join("note.md");
+        fs::write(&note, "v0").unwrap();
+        let vault = dir.to_str().unwrap();
+        snapshot_note_impl(
+            vault,
+            "01ABC",
+            note.to_str().unwrap(),
+            HISTORY_MIN_AGE_SECS,
+            50,
+        )
+        .unwrap();
+        snapshot_note_content_impl(vault, "01ABC", "v1 helm", 0, 50).unwrap();
+        snapshot_note_content_impl(vault, "01ABC", "agent one", HISTORY_MIN_AGE_SECS, 50).unwrap();
+
+        let entries = list_note_history_impl(vault, "01ABC").unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(fs::read_to_string(&entries[0].path).unwrap(), "v1 helm");
+        assert_eq!(fs::read_to_string(&entries[1].path).unwrap(), "v0");
+    }
+
+    #[test]
+    fn snapshot_note_content_rejects_invalid_ids() {
+        let dir = temp_dir("snap-content-id");
+        assert!(snapshot_note_content_impl(dir.to_str().unwrap(), "../x", "c", 0, 50).is_err());
+        assert!(snapshot_note_content_impl(dir.to_str().unwrap(), "", "c", 0, 50).is_err());
     }
 
     #[test]

@@ -617,17 +617,16 @@ describe("PropertyPanel header layout", () => {
     expect(important).toHaveAttribute("data-icon", "uil:star");
     const rich = screen.getByRole("button", { name: "Rich text" });
     const markdown = screen.getByRole("button", { name: "Markdown" });
-    expect(rich.className).toContain("join-item");
-    expect(rich.parentElement?.className).toContain("join");
-    expect(rich.parentElement?.className).toContain("note-heading-mode");
+    // The shared Voltron MarkdownModeToggle: an "Editor mode" group, icons only.
+    expect(rich.parentElement).toBe(screen.getByRole("group", { name: "Editor mode" }));
+    expect(rich.parentElement?.className).toContain("vt-md-mode");
     expect(rich).toHaveAttribute("aria-pressed", "true");
     expect(rich).toHaveAttribute("title", "Rich text");
-    expect(rich).toHaveAttribute("data-icon", "uil:file-alt");
+    expect(rich.querySelector("svg")).not.toBeNull();
     expect(rich).not.toHaveTextContent("Rich");
-    expect(markdown.className).toContain("join-item");
     expect(markdown).toHaveAttribute("aria-pressed", "false");
     expect(markdown).toHaveAttribute("title", "Switch to Markdown");
-    expect(markdown).toHaveAttribute("data-icon", "uil:brackets-curly");
+    expect(markdown.querySelector("svg")).not.toBeNull();
     expect(markdown).not.toHaveTextContent("Markdown");
 
     const archive = screen.getByRole("button", { name: "Archive note" });

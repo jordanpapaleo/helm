@@ -573,6 +573,7 @@ pub fn run() {
             write_asset,
             delete_asset,
             snapshot_note,
+            snapshot_note_content,
             list_note_history,
             list_folders,
             list_project_files,

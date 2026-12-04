@@ -106,8 +106,8 @@ Areas:
   - History and Export PDF are hidden for a deleted note; History also needs a vault path.
   - Archive and Delete are hidden for locked and deleted notes, and their handlers refuse too.
   - Delete is also refused while a sync barrier is active.
-- **Rich/Markdown toggle** — a two-segment "Editor mode" group: Rich text (`uil:file-alt`) and Markdown (`uil:brackets-curly`), each with `aria-pressed`.
-  - Markdown mode resets to the **Default note view** setting on note switch; toggling keeps caret and scroll position.
+- **Rich/Markdown toggle** — Voltron's `MarkdownModeToggle`: a two-segment "Editor mode" group, Rich text (📄, the `uil:file-alt` glyph) and Markdown (`{}`, `uil:brackets-curly`), each with `aria-pressed`.
+  - Markdown mode resets to the **Default note view** setting on note switch (already on the render that opens the note); toggling keeps edits, caret and scroll position.
 - **Workflow controls: State, Urgent, Important** — `StateSelect`, `FlagSwitch` (`uil:clock`, `uil:star`)
   - State is a select with an empty "State" option, then Prepare, Doing, Maintain, Done.
   - Urgent and Important are icon toggles with `aria-pressed`.
@@ -146,60 +146,65 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 4. Editor
 
-`src/components/editor/NoteEditor.tsx` (TipTap), the markdown textarea in `src/components/layout/MainPanel.tsx`, and `src/lib/save-note.ts`.
+`src/components/editor/NoteEditor.tsx` (Helm's note logic: saving, drafts, git-sync holds, reloads) around Voltron UI's shared `MarkdownEditor` (`@jordanpapaleo/voltron-ui/markdown`), which does the editing: the rich-text surface (TipTap) and the markdown surface (a raw textarea), plus `src/lib/save-note.ts`. Helm supplies `InlineTag` and the wiki-link menu as app extensions, and image paste, link opening, the find bar state, and locking as props. The main note and the pinned pane both use it. `vite.config.ts` dedupes TipTap/ProseMirror so Helm's extensions share the editor's copy.
 
 - **Autosave** — 1 s debounce plus save on blur.
-  - Rich editor debounce runs only when **Auto-save on edit** is on; blur always saves unless locked.
-  - Markdown textarea and the pinned-note pane debounce 1 s and save on blur.
+  - Rich text debounces only when **Auto-save on edit** is on; blur always saves unless locked.
+  - Markdown mode and the pinned-note pane debounce 1 s and save on blur.
+  - Edits are flagged (`onEdit`) and the body is serialized when the save runs, not per keystroke.
   - Each surface registers with `pending-saves`.
 - **Save path** — `saveNoteContent` in `save-note.ts`, shared by the main and pinned editors.
-  - Unchanged text (after `normalizeContent`) is not written and does not bump `updated`; opening a note never saves (`emitUpdate: false`).
+  - Unchanged text (after `normalizeContent`) is not written and does not bump `updated`; opening a note never saves. Loads (opening, adopting a file, a draft) go through `setMarkdown` and are never edits, and an unedited note reads back byte for byte, including one that ends in a list, table or code block.
+  - Undo after a reload never brings back the replaced body.
   - The previous file is snapshotted before every write.
   - Tags are merged, not recomputed (`mergeTagsOnSave`).
   - `[[wiki]]` titles become `links` ids (self excluded; empty removes the key).
   - Image assets removed from the body are deleted only when the file is inside that vault's `assets/` directory, and only after the write lands. An `asset.localhost` URL pointing anywhere else is left on disk. A failed write deletes nothing.
-  - A failed write does not update the store, leaves the rich editor dirty, toasts via `reportError`, and is retried on the next save.
+  - A failed write does not update the store, leaves the editor dirty, toasts via `reportError`, and is retried on the next save.
   - A frontmatter edit made while that write is in flight stays in the store, and the queued property write reads it back.
   - A body submitted while a write is already in flight is queued. That includes an undo back to the text still in the store.
   - A sync-blocked note keeps the draft in the editor, writes nothing, and toasts once.
-- **Locked note is read-only** — `editor.setEditable(!locked)`; markdown textarea `readOnly`; block commands, formatting shortcuts, and Replace refuse.
+- **Locked note is read-only** — `readOnly` on the editor (both modes); block commands, formatting shortcuts, and Replace refuse.
 - **Deleted note is read-only** — the editor gets `locked` while viewing Trash.
-- **Editor keyboard shortcuts** — `src/lib/editor-shortcuts.ts`, Help ▸ Editor Shortcuts in `src-tauri/src/lib.rs`
+- **Links** — a plain click never navigates the app. ⌘/Ctrl-click (or any click in a locked or deleted note) opens the URL outside Helm through the Tauri opener (`src/lib/open-external.ts`).
+- **Editor keyboard shortcuts** — Voltron `EDITOR_SHORTCUTS` / `installEditorShortcutListener` / `applyEditorShortcut` (one registry, used by `AppShell.tsx` and `App.tsx`), Help ▸ Editor Shortcuts in `src-tauri/src/lib.rs`
   - The same chords apply in the main rich editor and in a note pinned in the side panel. The focused surface gets the chord. After the surface blurs without moving into another field, the chord still applies there, so the Help menu can run it.
   - A locked or deleted note keeps the chords wired and refuses them. A read-only pinned pane does the same until it is editable.
   - An input, textarea, or select keeps the keystroke, including the code-block language field, which sits inside the editor.
   - Formatting: ⌘B bold, ⌘I italic, ⌘E inline code, ⌘U underline, ⌘⇧S strikethrough, ⌘⇧H highlight. Ctrl replaces ⌘ on Windows and Linux. Markdown mode wraps the selection with `**`, `*`, backticks, `<u>`, `~~`, `==`.
   - Blocks, rich editors only: ⌘⇧D duplicate, ⌘⇧K delete, ⌥↑ / Alt+Up move up, ⌥↓ / Alt+Down move down. No-op in markdown mode and when the editor is not editable.
   - Help ▸ Editor Shortcuts lists this set, with those accelerators, for both the main note and the pinned side panel. A chord that also arrives in the page runs once.
-- **Find and Replace** — `FindReplaceBar.tsx`, `findReplaceExtension.ts`
-  - ⌘F opens Find; a second ⌘F expands Replace only when the note is neither locked nor deleted.
+- **Find and Replace** — Voltron's find bar, opened through NoteEditor's `find` prop; MainPanel owns ⌘F
+  - ⌘F opens Find; a second ⌘F expands Replace only when the note is neither locked nor deleted. While read-only the Replace toggle is hidden (not disabled).
+  - Previous/Next and Replace/Replace All show only while something matches.
   - Case and whole-word toggles; Enter/Shift+Enter step; Escape closes.
-- **Markdown mode** — raw textarea; no wiki popup, mermaid preview, or find decorations there.
+- **Markdown mode** — the same editor's source surface: a raw textarea; no wiki popup, mermaid preview, or find decorations there.
   - Formatting shortcuts are the chords in [Editor keyboard shortcuts](#4-editor). Block commands are not available here.
+  - Switching between rich text and markdown keeps unsaved edits, the caret (as a text offset) and the reading position, and never saves by itself. Opening another note never carries the caret over or takes focus.
 - **Wiki-link autocomplete** — `WikiLink.ts`, `WikiLinkMenu.tsx`, `wikiLinkCandidates` in `src/lib/archive.ts`
   - Typing `[[` lists up to 8 title matches, excluding the current note; archived notes only when **Show archived notes** is on, labeled "(archived)".
   - Off when **Autocomplete wiki links** is off.
   - The main editor and a note pinned in the side panel both open this dropdown. Markdown mode does not.
   - A finished `[[Title]]` does not open the dropdown. Placing the caret inside one, including by clicking it, leaves the menu closed. Typing `[[` still opens it while those brackets are unclosed, even when another finished link is already on the same line.
-- **Image paste** — saves to `<vault>/assets/` with a timestamp name and inserts the image; main editor only.
-- **Code blocks** — `CodeBlockView.tsx`, `extensions.ts`, `editor-keyboard.ts`
+- **Image paste** — saves to `<vault>/assets/` with a timestamp name and inserts the image (`onPasteImage`); main editor only; a failure toasts.
+- **Code blocks** — Voltron `richCodeBlock`, `CodeBlockGapCursor`, `ClearMarksOnEnter`
   - Language picker; paste inside a block is verbatim; Enter on a bare ```` ```lang ```` fence makes a block; arrow keys can escape a trapped block.
-- **Mermaid** — `MermaidSource.ts`, `MermaidPreview.tsx`
-  - Shows only the diagram until **Edit source** or a click; hides on Hide source, Escape, blur, or caret leaving; the caret never rests in hidden source.
-  - Empty source always shows source; invalid diagrams show the parse error; themed and offline.
-- **Block commands** — `BlockCommands.ts`: ⌘⇧D duplicate, ⌘⇧K delete, ⌥↑/⌥↓ move; no-op when not editable.
+- **Mermaid** — Voltron `MermaidSourceExtension`, `MermaidPreview` (lazy `mermaid`)
+  - Shows only the diagram until **Edit source** or a click; hides on Hide source, Escape, blur, or caret leaving; the caret never rests in hidden source. A note that is only diagrams opens with every source hidden.
+  - Empty source always shows source; invalid diagrams show the parse error; themed (from `:root[data-theme]`) and offline; a diagram's `%%{init}%%` cannot restyle the app.
+- **Block commands** — Voltron `BlockCommands`: ⌘⇧D duplicate, ⌘⇧K delete, ⌥↑/⌥↓ move; no-op when not editable.
 - **Keyboard fixes** — Backspace at a heading start makes a paragraph; Enter clears marks except in lists, tasks, and code.
-- **Export to PDF** — `usePdfExport.ts`, `NotePrintView.tsx`, `src/lib/pdf-export.ts`, `src-tauri/src/pdf.rs`
+- **Export to PDF** — `usePdfExport.ts`, `NotePrintView.tsx` (a read-only `MarkdownEditor` under `MermaidThemeOverride`), `src/lib/pdf-export.ts`, `src-tauri/src/pdf.rs`
   - From the header, File menu (⇧⌘E), or note-list menu; flushes pending saves first; one export at a time.
   - Renders title, body, and mermaid diagrams (waits for them and fonts); dark themes print on Light.
 - **History modal** — see [History](#14-history).
 - **Backlinks footer** — `BacklinksPanel.tsx`
   - Hidden when there are no links either way; incoming links hide archived sources unless the setting is on; outgoing links keep archived targets.
 - **Sync-aware reload** — `NoteEditor.tsx`, `decideEditorSync` in `src/lib/git-sync.ts`
-  - Clean editor plus a different file adopts the file; dirty editor plus a different file holds the draft; switching notes keeps a held draft.
-  - A local save landing while a newer edit is outstanding does not hold the note in the rich editor, the markdown textarea, or the pinned pane, and the newer edit can still be written.
-  - A local save landing in a clean editor is shown there when that editor has not submitted a newer body. That includes a body saved from the pinned pane, so the next keystroke in the open note keeps the side-panel text. An earlier markdown save does not replace a newer body that is already queued.
-- **Pinned-note pane** — `src/components/layout/PinnedNoteView.tsx`
+  - Clean editor plus a different file adopts the file; dirty editor plus a different file holds the draft; switching notes keeps a held draft. The same logic serves rich text and markdown mode.
+  - A local save landing while a newer edit is outstanding does not hold the note in either mode or in the pinned pane, and the newer edit can still be written.
+  - A local save landing in a clean editor is shown there when that editor has not submitted a newer body. That includes a body saved from the pinned pane, so the next keystroke in the open note keeps the side-panel text. An earlier save does not replace a newer body that is already queued.
+- **Pinned-note pane** — `src/components/layout/PinnedNoteView.tsx` (the same `MarkdownEditor`, title in its `before` slot)
   - Edits a pinned note with the same save path but no header or image paste; follows the main editor's live draft when both show the same note.
   - Typing `[[` opens the note-link dropdown. It uses the same candidates, the 8-title limit, the archived label, and the **Autocomplete wiki links** switch as the main editor.
   - Clicking a `[[Title]]` that `wikiLinkTargetId` resolves sets the main note to that note through `openNote`, including an archived target. A title that matches nothing leaves the main note unchanged. A locked pane still opens the link. Dragging to select the text does not. The click does not open the note-link dropdown.
@@ -397,7 +402,7 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
 
 ## 14. History
 
-`src-tauri/src/vault.rs` (`snapshot_note`, `list_note_history`), `mcp-server/history.ts` (KEEP IN SYNC), `src/components/editor/NoteHistoryModal.tsx`.
+`src-tauri/src/vault.rs` (`snapshot_note`, `snapshot_note_content`, `list_note_history`), `mcp-server/history.ts` (KEEP IN SYNC), `src/lib/external-history.ts`, `src/lib/own-writes.ts`, `src/hooks/useVault.ts` (watcher), `src/components/editor/NoteHistoryModal.tsx`.
 
 - **Snapshots** — `<vault>/.helm-history/<note-id>/<epoch-ms>.md`, taken before a content write.
   - Coalesced: no new snapshot if the newest is under 5 minutes old (`HISTORY_MIN_AGE_SECS = 300`, `HISTORY_MIN_AGE_MS = 300_000`). Ordinary edits keep this window. `snapshot_note`'s `min_age_secs` is optional and defaults to 300 when omitted.
@@ -407,6 +412,13 @@ The panel opened by the header's Properties toggle in `PropertyPanel.tsx`.
   - Snapshot failure never blocks the save.
   - MCP delete and restore force a snapshot regardless of age.
   - Editor restore forces a snapshot (`min_age_secs` 0) of the current file before the save path replaces it. If that snapshot fails, the note is left unchanged.
+- **External changes** — when the watcher reports a note file Helm did not write (an agent in the vault folder, another editor, a git-sync pull), Helm snapshots the version it had loaded (serialized from the notes store) with `snapshot_note_content` before replacing it in the store.
+  - Same naming, coalescing (5 min), retention (50), and never-older-than-newest rules as `snapshot_note` (shared `write_snapshot`).
+  - When the replaced version is one Helm wrote (`own-writes.ts` keeps the last text Helm wrote per path, no time limit, moved on rename, and it must still match the store copy), that exact text is forced into history (min age 0), so a Helm save is never lost to an agent edit inside the 5-minute window. Agent-after-agent edits keep the normal window, so a busy agent cannot flood the 50 kept.
+  - Helm's own writes, deletes, and renames are recorded in `own-writes.ts` by `tauriCommands.writeNote`/`deleteNote`/`renameNote` (2-minute window), so their watcher echoes never snapshot. MCP writes snapshot themselves; the coalescing window absorbs the echo.
+  - No snapshot when the file's body (edge newlines ignored) and frontmatter match the store, or when the path is not loaded (new file).
+  - An external delete of a loaded note forces a snapshot (min age 0). History is keyed by id, so it can be listed for that id even though the file is gone; no UI lists history for a deleted note yet.
+  - Snapshot failure never blocks the store update.
 - **History modal** — lists versions newest first; previews the body; Restore forces a snapshot of the current file (min age 0), then writes the chosen body through the normal save path.
 - **History is local** — `.helm-history/` is hidden from the scanner and git-ignored by sync.
 

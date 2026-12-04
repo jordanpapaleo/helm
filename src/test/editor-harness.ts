@@ -1,7 +1,6 @@
+import { lowlight, markdownExtensions } from "@jordanpapaleo/voltron-ui/markdown";
 import { type AnyExtension, Editor } from "@tiptap/core";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
-import { markdownExtensions } from "../components/editor/extensions";
-import { lowlight } from "../lib/lowlight";
 
 /**
  * An editor built from the *same* extension set the app ships.

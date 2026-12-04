@@ -114,7 +114,7 @@ export function normalizeContent(content: string): string {
  *
  * The unescape is a backward-compatibility shim, not an active workaround:
  * saves no longer write `\[\[…\]\]` (see `unescapeWikiLinks` in
- * components/editor/extensions.ts), but every note written before that fix
+ * Voltron UI's `markdown` entry), but every note written before that fix
  * still has escaped brackets on disk and only loses them when it is next
  * resaved. Removing this would break wiki links in all of those notes, so it
  * stays until the vault can be assumed clean.

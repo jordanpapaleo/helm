@@ -1,6 +1,4 @@
-import Placeholder from "@tiptap/extension-placeholder";
-import type { EditorView } from "@tiptap/pm/view";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { MarkdownEditor, type MarkdownEditorHandle } from "@jordanpapaleo/voltron-ui/markdown";
 import {
   type FocusEvent as ReactFocusEvent,
   useCallback,
@@ -11,30 +9,19 @@ import {
   useSyncExternalStore,
 } from "react";
 import { readEditorDraft, subscribeEditorDrafts } from "../../lib/editor-draft";
-import { bindRichEditor } from "../../lib/editor-shortcuts";
 import { decideEditorSync } from "../../lib/git-sync";
 import { wikiLinkTargetId } from "../../lib/note-links";
 import { normalizeContent } from "../../lib/note-parser";
 import { forgetScheduledPath, rememberNotePath } from "../../lib/note-write-path";
+import { openExternalUrl } from "../../lib/open-external";
 import { registerSaveFlusher, unregisterSaveFlusher } from "../../lib/pending-saves";
 import { acknowledgeLocalBody, isLocalBodyEcho, saveNoteContent } from "../../lib/save-note";
-import { NOTE_CONTENT_STYLE } from "../../lib/settings";
 import { useGitSyncStore } from "../../store/git-sync";
 import { useNoteStore } from "../../store/notes";
 import { useSettingsStore } from "../../store/settings";
 import { useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
-import { BlockCommands } from "../editor/BlockCommands";
-import { richCodeBlock } from "../editor/CodeBlockView";
-import { ClearMarksOnEnter, HeadingKeyboardFix } from "../editor/editor-keyboard";
-import {
-  CodeBlockGapCursor,
-  getEditorMarkdown,
-  handleTextPaste,
-  markdownExtensions,
-} from "../editor/extensions";
 import { InlineTagExtension } from "../editor/InlineTag";
-import { MermaidSourceExtension } from "../editor/MermaidSource";
 import { useWikiLinkMenu, WikiLinkMenu } from "../editor/WikiLinkMenu";
 
 function useLiveDraft(noteId: string): string | undefined {
@@ -96,7 +83,6 @@ function PinnedNoteBody({
   const lastSavedRef = useRef(saved);
   const editingRef = useRef(false);
   const heldByUs = useRef(false);
-  const applyingExternal = useRef(false);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noteIdRef = useRef(note.id);
   noteIdRef.current = note.id;
@@ -106,47 +92,28 @@ function PinnedNoteBody({
   autoSaveRef.current = useSettingsStore((state) => state.settings.autoSaveOnEdit);
   const wikiMenu = useWikiLinkMenu(note.id);
 
-  const extensions = useRef([
-    ...markdownExtensions(richCodeBlock()),
-    Placeholder.configure({ placeholder: "Start writing…" }),
-    ClearMarksOnEnter,
-    HeadingKeyboardFix,
-    CodeBlockGapCursor,
-    MermaidSourceExtension,
-    BlockCommands,
-    InlineTagExtension,
-    wikiMenu.extension,
-  ]).current;
+  // Decorations and the note-link menu only: no nodes, marks or markdown specs.
+  const extensions = useRef([InlineTagExtension, wikiMenu.extension]).current;
 
-  const editorProps = useRef({
-    attributes: {
-      class: "prose max-w-none w-full min-h-16 text-[var(--color-text)] outline-none",
-      style: NOTE_CONTENT_STYLE,
-      "aria-label": `${title} content`,
-    },
-    handlePaste(view: EditorView, event: ClipboardEvent) {
-      const text = event.clipboardData?.getData("text/plain");
-      if (handleTextPaste(view, text)) {
-        event.preventDefault();
-        return true;
-      }
-      return false;
-    },
-  }).current;
-
-  const editor = useEditor({
-    extensions,
-    editorProps,
-    content: initialTextRef.current,
-  });
-  const editorRef = useRef(editor);
-  editorRef.current = editor;
+  // The shared Voltron editor. Loads go through setMarkdown and never count as
+  // edits; the text is serialized only when a save or the sync check asks.
+  const editorRef = useRef<MarkdownEditorHandle | null>(null);
+  // The last text of the editor once it is gone, so unmounting can keep a draft.
+  const lastBodyRef = useRef(initialTextRef.current);
+  const attachEditor = useCallback((handle: MarkdownEditorHandle | null) => {
+    if (!handle && editorRef.current) lastBodyRef.current = editorRef.current.getMarkdown();
+    editorRef.current = handle;
+  }, []);
+  const editorMarkdown = useCallback(
+    () => editorRef.current?.getMarkdown() ?? lastBodyRef.current,
+    [],
+  );
 
   const triggerSave = useCallback(() => {
     const currentEditor = editorRef.current;
-    if (!currentEditor || currentEditor.isDestroyed || lockedRef.current) return;
+    if (!currentEditor || lockedRef.current) return;
     const id = noteIdRef.current;
-    const markdown = getEditorMarkdown(currentEditor);
+    const markdown = currentEditor.getMarkdown();
     const current = useNoteStore.getState().notes.find((item) => item.id === id);
     if (!current) return;
     if (normalizeContent(markdown) === normalizeContent(current.content)) {
@@ -182,27 +149,22 @@ function PinnedNoteBody({
     });
   }, []);
 
+  // The editor reads its label once; keep it current when the title changes.
   useLayoutEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.setEditable(!locked);
-    editor.view.dom.setAttribute("aria-label", `${title} content`);
-  }, [editor, locked, title]);
+    editorRef.current?.editor?.view.dom.setAttribute("aria-label", `${title} content`);
+  }, [title]);
 
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    return bindRichEditor(editor);
-  }, [editor]);
-
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const dom = editor.view.dom;
+    const dom = editorRef.current?.editor?.view.dom;
+    if (!dom) return;
     dom.addEventListener("click", handleWikiLinkClick);
     return () => dom.removeEventListener("click", handleWikiLinkClick);
-  }, [editor]);
+  }, []);
 
   useEffect(() => {
-    if (!editor) return;
-    const markdown = getEditorMarkdown(editor);
+    const handle = editorRef.current;
+    if (!handle) return;
+    const markdown = handle.getMarkdown();
     if (isLocalBodyEcho(note.id, saved)) {
       const incoming = saved;
       const noteId = note.id;
@@ -234,11 +196,7 @@ function PinnedNoteBody({
       }
       if (decision === "adopt-incoming") {
         const next = live ?? held ?? saved;
-        if (normalizeContent(markdown) !== normalizeContent(next)) {
-          applyingExternal.current = true;
-          editor.commands.setContent(next, { emitUpdate: false });
-          applyingExternal.current = false;
-        }
+        if (normalizeContent(markdown) !== normalizeContent(next)) handle.setMarkdown(next);
         appliedRef.current = next;
         lastSavedRef.current = saved;
         editingRef.current = false;
@@ -270,53 +228,41 @@ function PinnedNoteBody({
       appliedRef.current = next;
       return;
     }
-    applyingExternal.current = true;
-    editor.commands.setContent(next, { emitUpdate: false });
-    applyingExternal.current = false;
+    handle.setMarkdown(next);
     appliedRef.current = next;
-  }, [editor, live, held, saved, note.id]);
+  }, [live, held, saved, note.id]);
+
+  // A user edit (loads never count). The text is read when the save runs.
+  const handleEdit = useCallback(() => {
+    editingRef.current = true;
+    if (lockedRef.current || !autoSaveRef.current) return;
+    if (saveTimeoutRef.current === null) {
+      const id = noteIdRef.current;
+      const path = useNoteStore.getState().notes.find((item) => item.id === id)?.filePath;
+      if (path) rememberNotePath(id, path);
+    }
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      saveTimeoutRef.current = null;
+      void triggerSave();
+    }, 1000);
+  }, [triggerSave]);
 
   useEffect(() => {
-    if (!editor) return;
-    const handler = ({ transaction }: { transaction: { docChanged: boolean } }) => {
-      if (applyingExternal.current || !transaction.docChanged) return;
-      editingRef.current = true;
-      if (lockedRef.current || !autoSaveRef.current) return;
-      if (saveTimeoutRef.current === null) {
-        const id = noteIdRef.current;
-        const path = useNoteStore.getState().notes.find((item) => item.id === id)?.filePath;
-        if (path) rememberNotePath(id, path);
-      }
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = setTimeout(() => {
-        saveTimeoutRef.current = null;
-        triggerSave();
-      }, 1000);
-    };
-    editor.on("update", handler);
     return () => {
-      editor.off("update", handler);
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
         saveTimeoutRef.current = null;
         // The keystroke never flushed, so the path captured for it is stale.
         forgetScheduledPath(noteIdRef.current);
       }
-    };
-  }, [editor, triggerSave]);
-
-  useEffect(() => {
-    return () => {
       if (!heldByUs.current) return;
-      const current = editorRef.current;
       const id = noteIdRef.current;
-      if (current && !current.isDestroyed) {
-        useGitSyncStore.getState().preserveHeldDraft(id, getEditorMarkdown(current));
-      }
+      useGitSyncStore.getState().preserveHeldDraft(id, editorMarkdown());
       useGitSyncStore.getState().releaseNote(id);
       heldByUs.current = false;
     };
-  }, []);
+  }, [editorMarkdown]);
 
   const flusherId = useId();
   useEffect(() => {
@@ -349,12 +295,30 @@ function PinnedNoteBody({
   return (
     <article
       aria-label={`Pinned note ${title}`}
-      className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+      className="flex min-h-0 flex-1 flex-col"
       onBlur={locked ? undefined : handleBlur}
     >
-      <h2 className="mb-3 break-words text-lg font-semibold text-[var(--color-text)]">{title}</h2>
-      <EditorContent editor={editor} />
-      <WikiLinkMenu popup={wikiMenu.popup} setPopup={wikiMenu.setPopup} />
+      <MarkdownEditor
+        ref={attachEditor}
+        value={initialTextRef.current}
+        mode="rendered"
+        onEdit={handleEdit}
+        onOpenLink={openExternalUrl}
+        extensions={extensions}
+        readOnly={locked}
+        placeholder="Start writing…"
+        label={`${title} content`}
+        className="helm-pinned-editor"
+        contentClassName="prose max-w-none w-full min-h-16 text-[var(--color-text)]"
+        slots={{
+          before: (
+            <h2 className="mb-3 break-words px-4 pt-3 text-lg font-semibold text-[var(--color-text)]">
+              {title}
+            </h2>
+          ),
+          overlay: <WikiLinkMenu popup={wikiMenu.popup} setPopup={wikiMenu.setPopup} />,
+        }}
+      />
     </article>
   );
 }

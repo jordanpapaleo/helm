@@ -60,11 +60,11 @@ describe("NoteEditor — opening a note must not schedule a save", () => {
     vi.useRealTimers();
   });
 
-  it("applies the note font variable on the editor surface", () => {
+  it("applies the note typography on the editor surface", () => {
     render(<NoteEditor note={makeNote()} onSave={vi.fn()} />);
-    expect(document.querySelector(".ProseMirror")?.getAttribute("style")).toContain(
-      "font-family: var(--vt-font-family)",
-    );
+    // `.vt-text` is Voltron's Settings › Typography face, size and line height;
+    // globals.css keeps `.vt-md .prose` on the same variables.
+    expect(document.querySelector(".ProseMirror")).toHaveClass("vt-text", "prose");
   });
 
   it("does not call onSave when a note is first opened", () => {
@@ -383,6 +383,83 @@ describe("NoteEditor — opening a note must not schedule a save", () => {
       releaseFirst();
       vi.mocked(invoke).mockReset();
       vi.mocked(invoke).mockResolvedValue(undefined);
+    }
+  });
+});
+
+describe("NoteEditor — shared Voltron editor", () => {
+  beforeEach(() => {
+    useNoteStore.setState({ notes: [], selectedNoteId: null, vaults: [], activeVaultId: null });
+    useGitSyncStore.setState({ byVaultId: {}, barrierPaths: [], heldNoteIds: [], heldDrafts: {} });
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } });
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not bring the old body back with undo after an external reload", () => {
+    const onSave = vi.fn();
+    const note = makeNote();
+    const ref = createRef<NoteEditorHandle>();
+    const { rerender } = render(<NoteEditor ref={ref} note={note} onSave={onSave} />);
+    rerender(<NoteEditor ref={ref} note={{ ...note, content: "Pulled body" }} onSave={onSave} />);
+    act(() => {
+      ref.current?.getEditor()?.commands.undo();
+    });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(ref.current?.getMarkdown()).toBe("Pulled body");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("saves a markdown-mode edit through the same debounce and leaves the bytes it did not touch", () => {
+    const onSave = vi.fn();
+    const content = "* star list\n\n```mermaid\ngraph TD; A-->B\n```\n";
+    render(<NoteEditor note={makeNote({ content })} onSave={onSave} mode="source" />);
+    const box = screen.getByRole("textbox", { name: "Markdown source" });
+    fireEvent.change(box, { target: { value: `${content}more\n` } });
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(onSave).toHaveBeenCalledWith(`${content}more\n`);
+  });
+
+  it("keeps an edit made in rich text when switching to markdown, and does not save for the switch", () => {
+    const onSave = vi.fn();
+    const ref = createRef<NoteEditorHandle>();
+    const note = makeNote();
+    const { rerender } = render(<NoteEditor ref={ref} note={note} onSave={onSave} />);
+    act(() => {
+      ref.current?.getEditor()?.commands.insertContent(" edited");
+    });
+    rerender(<NoteEditor ref={ref} note={note} onSave={onSave} mode="source" />);
+    const box = screen.getByRole("textbox", { name: "Markdown source" });
+    expect((box as HTMLTextAreaElement).value).toContain("edited");
+  });
+
+  it("opens a link in a locked note outside Helm, never in the webview", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      render(
+        <NoteEditor
+          note={makeNote({ content: "[site](https://example.com)" })}
+          onSave={vi.fn()}
+          locked
+        />,
+      );
+      const anchor = document.querySelector(".ProseMirror a");
+      if (!anchor) throw new Error("no link");
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      act(() => {
+        anchor.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(open).toHaveBeenCalledWith("https://example.com", "_blank", "noopener,noreferrer");
+    } finally {
+      open.mockRestore();
     }
   });
 });

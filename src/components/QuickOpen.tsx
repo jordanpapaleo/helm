@@ -70,7 +70,7 @@ function QuickOpenDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // MainPanel opens Find on Cmd/Ctrl+F in the capture phase, and FindReplaceBar
+  // MainPanel opens Find on Cmd/Ctrl+F in the capture phase, and the editor's find bar
   // then takes focus. Swallow that shortcut so the palette keeps the keyboard.
   useEffect(() => {
     function blockFindShortcut(event: KeyboardEvent) {

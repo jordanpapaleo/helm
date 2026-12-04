@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { VaultConfig } from "../types/note";
+import { moveOwnWrite, recordOwnRemoval, recordOwnWrite } from "./own-writes";
 
 export interface NoteFile {
   path: string;
@@ -39,13 +40,23 @@ export const tauriCommands = {
 
   readNote: (filePath: string): Promise<string> => invoke("read_note", { filePath }),
 
-  writeNote: (filePath: string, content: string): Promise<void> =>
-    invoke("write_note", { filePath, content }),
+  // Writes, deletes, and renames are recorded so the vault watcher can tell
+  // Helm's own changes from external ones (see external-history.ts).
+  writeNote: (filePath: string, content: string): Promise<void> => {
+    recordOwnWrite(content, filePath);
+    return invoke("write_note", { filePath, content });
+  },
 
-  deleteNote: (filePath: string): Promise<void> => invoke("delete_note", { filePath }),
+  deleteNote: (filePath: string): Promise<void> => {
+    recordOwnRemoval(filePath);
+    return invoke("delete_note", { filePath });
+  },
 
-  renameNote: (oldPath: string, newPath: string): Promise<void> =>
-    invoke("rename_note", { oldPath, newPath }),
+  renameNote: (oldPath: string, newPath: string): Promise<void> => {
+    recordOwnRemoval(oldPath);
+    moveOwnWrite(oldPath, newPath);
+    return invoke("rename_note", { oldPath, newPath });
+  },
 
   watchVault: (vaultPath: string): Promise<void> => invoke("watch_vault", { vaultPath }),
 
@@ -74,6 +85,22 @@ export const tauriCommands = {
       minAgeSecs === undefined
         ? { vaultPath, noteId, filePath }
         : { vaultPath, noteId, filePath, minAgeSecs },
+    ),
+
+  // Snapshot content Helm last knew for a note another process changed or
+  // deleted (the previous version is no longer on disk). Same coalescing and
+  // pruning as snapshotNote; pass 0 to force (external delete).
+  snapshotNoteContent: (
+    vaultPath: string,
+    noteId: string,
+    content: string,
+    minAgeSecs?: number,
+  ): Promise<void> =>
+    invoke(
+      "snapshot_note_content",
+      minAgeSecs === undefined
+        ? { vaultPath, noteId, content }
+        : { vaultPath, noteId, content, minAgeSecs },
     ),
 
   listNoteHistory: (vaultPath: string, noteId: string): Promise<HistoryEntry[]> =>

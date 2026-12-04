@@ -1,8 +1,8 @@
+import { ParagraphMarkdown } from "@jordanpapaleo/voltron-ui/markdown";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
 import { describe, expect, it } from "vitest";
-import { ParagraphMarkdown } from "../components/editor/extensions";
 
 // Uses NoteEditor's real ParagraphMarkdown so the document structure produced
 // here matches production (StarterKit configured with paragraph:false + custom

@@ -13,7 +13,6 @@ import { useToastStore } from "../../store/toast";
 import { nav, useUIStore } from "../../store/ui";
 import type { Note } from "../../types/note";
 import { NoteEditor } from "../editor/NoteEditor";
-import { MarkdownTextarea } from "./MainPanel";
 import { RightPanel } from "./RightPanel";
 
 vi.mock("../../lib/tauri-commands", () => ({
@@ -23,9 +22,8 @@ vi.mock("../../lib/tauri-commands", () => ({
     deleteAsset: vi.fn().mockResolvedValue(undefined),
   },
 }));
-vi.mock("../../lib/mermaid", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../lib/mermaid")>()),
-  renderMermaid: vi.fn().mockResolvedValue("<svg></svg>"),
+vi.mock("mermaid", () => ({
+  default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }) },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (p: string) => `asset://${p}`,
@@ -382,10 +380,9 @@ it("keeps a side-panel edit when the open note is in markdown mode", async () =>
     const note = useNoteStore((state) => state.notes.find((item) => item.id === "reference"));
     if (!note) return null;
     return (
-      <MarkdownTextarea
-        noteId={note.id}
-        vaultPath="/vault"
-        content={note.content}
+      <NoteEditor
+        note={note}
+        mode="source"
         onSave={async (content) => {
           const current = useNoteStore.getState().notes.find((item) => item.id === note.id) ?? note;
           await saveNoteContent(current, content);
@@ -404,7 +401,7 @@ it("keeps a side-panel edit when the open note is in markdown mode", async () =>
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1100);
   });
-  const textarea = screen.getByRole("textbox");
+  const textarea = screen.getByRole("textbox", { name: "Markdown source" });
   expect((textarea as HTMLTextAreaElement).value).toContain("from the side");
   await act(async () => {
     fireEvent.change(textarea, {

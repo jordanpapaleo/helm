@@ -8,8 +8,8 @@ import {
   useHistoryShortcuts,
   usePanelLayout,
 } from "@jordanpapaleo/voltron-ui";
+import { installEditorShortcutListener } from "@jordanpapaleo/voltron-ui/markdown";
 import { useEffect } from "react";
-import { installEditorShortcutListener } from "../../lib/editor-shortcuts";
 import { helmLayout, helmPanes } from "../../store/layout";
 import { useNoteStore } from "../../store/notes";
 import { nav, useUIStore, type View } from "../../store/ui";

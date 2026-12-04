@@ -1,4 +1,5 @@
 import { getTypography, setTypography } from "@jordanpapaleo/voltron-ui";
+import { applyEditorShortcut, isEditorShortcutId } from "@jordanpapaleo/voltron-ui/markdown";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -17,7 +18,6 @@ import {
   downloadInstallAndRelaunch,
   type UpdateFlowResult,
 } from "./lib/check-for-updates";
-import { applyEditorShortcut, isEditorShortcutId } from "./lib/editor-shortcuts";
 import { openHelmRepository } from "./lib/helm-repository";
 import { flushPendingSaves } from "./lib/pending-saves";
 import { tauriCommands } from "./lib/tauri-commands";

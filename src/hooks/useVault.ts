@@ -1,6 +1,7 @@
 import { type EventCallback, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { ulid } from "ulid";
+import { snapshotExternalChange, snapshotExternalDelete } from "../lib/external-history";
 import { noteVaultMutated, startupVault } from "../lib/git-sync-runtime";
 import { currentFolderListEpoch, nextKnownFolderPaths } from "../lib/known-folders";
 import { parseNote, serializeNote } from "../lib/note-parser";
@@ -240,6 +241,9 @@ export function useVault() {
                 ...parseNote(content, filePath),
                 vaultId: vault?.id ?? "",
               };
+              // An agent, another editor, or a sync pull changed the file:
+              // keep the version Helm had in history before replacing it.
+              snapshotExternalChange(note, content);
 
               // Repair missing id — can happen when an external tool creates a
               // file without frontmatter. Assign a ULID and write it back so the
@@ -279,6 +283,7 @@ export function useVault() {
         // Listen for confirmed file deletions
         subscribe<string[]>("vault-note-deleted", (event) => {
           for (const filePath of event.payload) {
+            snapshotExternalDelete(filePath);
             useNoteStore.getState().removeNoteAtPath(filePath);
           }
         });

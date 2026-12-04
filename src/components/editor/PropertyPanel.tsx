@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { MarkdownModeToggle } from "@jordanpapaleo/voltron-ui/markdown";
 import matter from "gray-matter";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { isArchived } from "../../lib/archive";
@@ -412,49 +413,6 @@ function HeadingDivider() {
   );
 }
 
-function JoinToggle({
-  label,
-  segments,
-}: {
-  label: string;
-  segments: Array<{
-    label: string;
-    pressed: boolean;
-    title?: string;
-    icon?: string;
-    onClick: () => void;
-  }>;
-}) {
-  return (
-    <fieldset className="join note-heading-mode m-0 inline-flex h-8 items-center rounded-full border-0 bg-base-200 p-0.5 [min-inline-size:0]">
-      <legend className="sr-only">{label}</legend>
-      {segments.map((segment) => (
-        <button
-          key={segment.label}
-          type="button"
-          aria-label={segment.label}
-          aria-pressed={segment.pressed}
-          title={segment.title ?? segment.label}
-          data-icon={segment.icon}
-          data-selected={segment.pressed ? "true" : "false"}
-          className="btn btn-sm join-item h-7 min-h-0 rounded-full px-2 font-medium"
-          onClick={segment.onClick}
-        >
-          {segment.icon ? (
-            <HeadingIcon
-              icon={segment.icon}
-              id={`note-heading-mode-${segment.label.replace(/\s+/g, "-").toLowerCase()}`}
-              className="h-4 w-4"
-            />
-          ) : (
-            segment.label
-          )}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
-
 const FlagSwitch = memo(
   function FlagSwitch({
     label,
@@ -809,28 +767,10 @@ export const PropertyPanel = memo(function PropertyPanel({
           {onToggleMarkdown && (
             <>
               <HeadingDivider />
-              <JoinToggle
-                label="Editor mode"
-                segments={[
-                  {
-                    label: "Rich text",
-                    icon: "uil:file-alt",
-                    pressed: markdownMode !== true,
-                    title: markdownMode ? "Switch to editor" : "Rich text",
-                    onClick: () => {
-                      if (markdownMode) onToggleMarkdown();
-                    },
-                  },
-                  {
-                    label: "Markdown",
-                    icon: "uil:brackets-curly",
-                    pressed: markdownMode === true,
-                    title: markdownMode ? "Markdown" : "Switch to Markdown",
-                    onClick: () => {
-                      if (!markdownMode) onToggleMarkdown();
-                    },
-                  },
-                ]}
+              {/* The shared Voltron toggle: Rich text (📄) / Markdown ({}). */}
+              <MarkdownModeToggle
+                mode={markdownMode ? "source" : "rendered"}
+                onModeChange={() => onToggleMarkdown()}
               />
             </>
           )}

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createRef, Profiler } from "react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVault } from "../../hooks/useVault";
 import { readEditorDraft, subscribeEditorDrafts } from "../../lib/editor-draft";
@@ -16,7 +16,8 @@ import { useToastStore } from "../../store/toast";
 import { useTrashStore } from "../../store/trash";
 import { useUIStore } from "../../store/ui";
 import type { Note, VaultConfig } from "../../types/note";
-import { MainPanel, MarkdownTextarea, type MarkdownTextareaHandle } from "./MainPanel";
+import { NoteEditor } from "../editor/NoteEditor";
+import { MainPanel } from "./MainPanel";
 
 vi.mock("../../lib/tauri-commands", () => ({
   tauriCommands: {
@@ -1070,7 +1071,7 @@ describe("MainPanel — cursor position survives the markdown/editor toggle", ()
  * so nothing ever overflows and no real scrolling can be observed here. What these
  * tests check is the handover *wiring* — that the outgoing surface's position is
  * measured, carried across the toggle, and applied to the incoming surface's
- * scroller using the arithmetic in `src/lib/scroll-fraction.ts`. The layout numbers
+ * scroller using the arithmetic in Voltron's `scroll-fraction`. The layout numbers
  * are supplied by hand. Whether the resulting view looks right to a reader needs a
  * human in the real app.
  */
@@ -1754,9 +1755,8 @@ describe("MainPanel deleted notes", () => {
     fireEvent.keyDown(document, { key: "f", metaKey: true });
     expect(screen.queryByPlaceholderText("Replace")).not.toBeInTheDocument();
 
-    const expand = screen.getByRole("button", { name: "Replace unavailable" });
-    expect(expand).toBeDisabled();
-    fireEvent.click(expand);
+    // Replace is hidden, not disabled, while the note is read-only.
+    expect(screen.queryByRole("button", { name: /expand replace/i })).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Replace")).not.toBeInTheDocument();
 
     const body = screen.getByDisplayValue("deleted body");
@@ -1883,37 +1883,36 @@ describe("MainPanel PDF export request", () => {
   });
 });
 
-describe("MarkdownTextarea replace", () => {
-  it("uses the note font variable instead of a fixed monospace face", () => {
-    render(<MarkdownTextarea noteId="n1" vaultPath="/vault" content="hello" onSave={vi.fn()} />);
-    expect(screen.getByDisplayValue("hello")).toHaveStyle({
-      fontFamily: "var(--vt-font-family)",
-    });
+describe("NoteEditor markdown mode", () => {
+  it("uses the note font variables instead of a fixed monospace face", () => {
+    render(<NoteEditor note={makeNote({ content: "hello" })} onSave={vi.fn()} mode="source" />);
+    const box = screen.getByRole("textbox", { name: "Markdown source" });
+    expect(box).toHaveClass("vt-text", "prose");
   });
 
-  it("ignores replaceContent while locked and applies it again after unlock", () => {
+  it("refuses Replace while locked and replaces again after unlock", () => {
     vi.useFakeTimers();
     try {
-      const ref = createRef<MarkdownTextareaHandle>();
       const onSave = vi.fn();
-      const props = {
-        ref,
-        noteId: "n1",
-        vaultPath: "/vault",
-        content: "deleted body",
-        onSave,
+      const note = makeNote({ content: "deleted body" });
+      const find = {
+        open: true,
+        expanded: true,
+        allowReplace: true,
+        onExpand: vi.fn(),
+        onClose: vi.fn(),
       };
-      const view = render(<MarkdownTextarea {...props} locked />);
-      act(() => {
-        ref.current?.replaceContent("replaced body");
-        vi.advanceTimersByTime(2000);
-      });
-      expect(screen.getByDisplayValue("deleted body")).toBeInTheDocument();
-      expect(onSave).not.toHaveBeenCalled();
+      const view = render(
+        <NoteEditor note={note} onSave={onSave} mode="source" locked find={find} />,
+      );
+      // Read-only: the Replace row is not offered at all.
+      expect(screen.queryByPlaceholderText("Replace")).not.toBeInTheDocument();
 
-      view.rerender(<MarkdownTextarea {...props} locked={false} />);
+      view.rerender(<NoteEditor note={note} onSave={onSave} mode="source" find={find} />);
+      fireEvent.change(screen.getByPlaceholderText("Find"), { target: { value: "deleted" } });
+      fireEvent.change(screen.getByPlaceholderText("Replace"), { target: { value: "replaced" } });
+      fireEvent.click(screen.getByRole("button", { name: "Replace All" }));
       act(() => {
-        ref.current?.replaceContent("replaced body");
         vi.advanceTimersByTime(2000);
       });
       expect(screen.getByDisplayValue("replaced body")).toBeInTheDocument();

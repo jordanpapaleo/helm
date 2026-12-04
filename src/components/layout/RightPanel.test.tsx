@@ -28,9 +28,8 @@ window.matchMedia ??= ((query: string) => ({
 vi.mock("../../lib/tauri-commands", () => ({
   tauriCommands: {},
 }));
-vi.mock("../../lib/mermaid", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../lib/mermaid")>()),
-  renderMermaid: vi.fn().mockResolvedValue("<svg></svg>"),
+vi.mock("mermaid", () => ({
+  default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }) },
 }));
 
 function makeNote(id: string, title: string, content: string): Note {

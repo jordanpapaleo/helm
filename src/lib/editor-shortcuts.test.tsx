@@ -1,22 +1,21 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { Editor } from "@tiptap/core";
-import { createRef } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoteEditor, type NoteEditorHandle } from "../components/editor/NoteEditor";
-import { MarkdownTextarea } from "../components/layout/MainPanel";
-import { PinnedNoteView } from "../components/layout/PinnedNoteView";
-import { useGitSyncStore } from "../store/git-sync";
-import { useNoteStore } from "../store/notes";
-import { useSettingsStore } from "../store/settings";
-import type { Note } from "../types/note";
 import {
   applyEditorShortcut,
   EDITOR_SHORTCUTS,
   installEditorShortcutListener,
   matchEditorShortcut,
-} from "./editor-shortcuts";
+} from "@jordanpapaleo/voltron-ui/markdown";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
+import { createRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NoteEditor, type NoteEditorHandle } from "../components/editor/NoteEditor";
+import { PinnedNoteView } from "../components/layout/PinnedNoteView";
+import { useGitSyncStore } from "../store/git-sync";
+import { useNoteStore } from "../store/notes";
+import { useSettingsStore } from "../store/settings";
+import type { Note } from "../types/note";
 import { DEFAULT_SETTINGS } from "./settings";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -273,9 +272,7 @@ describe("editor keyboard shortcuts", () => {
   });
 
   it("wraps markdown once, including a lowercase shift chord, and refuses a locked note", () => {
-    const { unmount } = render(
-      <MarkdownTextarea noteId="n" vaultPath={null} content="hello" onSave={vi.fn()} />,
-    );
+    const { unmount } = render(<NoteEditor note={note("hello")} onSave={vi.fn()} mode="source" />);
     const box = screen.getByRole("textbox");
     if (!(box instanceof HTMLTextAreaElement)) throw new Error("expected a textarea");
     box.setSelectionRange(0, 5);
@@ -283,16 +280,14 @@ describe("editor keyboard shortcuts", () => {
     expect(box).toHaveValue("**hello**");
     unmount();
 
-    render(<MarkdownTextarea noteId="n2" vaultPath={null} content="hello" onSave={vi.fn()} />);
+    render(<NoteEditor note={note("hello")} onSave={vi.fn()} mode="source" />);
     const shifted = screen.getByRole("textbox");
     if (!(shifted instanceof HTMLTextAreaElement)) throw new Error("expected a textarea");
     shifted.setSelectionRange(0, 5);
     fireEvent.keyDown(shifted, { key: "s", ctrlKey: true, shiftKey: true });
     expect(shifted).toHaveValue("~~hello~~");
 
-    render(
-      <MarkdownTextarea noteId="n3" vaultPath={null} content="hello" onSave={vi.fn()} locked />,
-    );
+    render(<NoteEditor note={note("hello", true)} onSave={vi.fn()} mode="source" locked />);
     const lockedBox = screen.getAllByRole("textbox").at(-1);
     if (!(lockedBox instanceof HTMLTextAreaElement)) throw new Error("expected a textarea");
     lockedBox.setSelectionRange(0, 5);

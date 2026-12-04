@@ -2,10 +2,15 @@ import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note } from "../../types/note";
 
+// Diagrams render through Voltron's markdown entry, which loads `mermaid`
+// lazily; stub the package. renderMermaid(source) resolves to the SVG.
 const renderMermaid = vi.fn();
-vi.mock("../../lib/mermaid", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../lib/mermaid")>()),
-  renderMermaid: (...a: unknown[]) => renderMermaid(...a),
+const initialize = vi.fn();
+vi.mock("mermaid", () => ({
+  default: {
+    initialize: (...a: unknown[]) => initialize(...a),
+    render: async (_id: string, source: string) => ({ svg: await renderMermaid(source) }),
+  },
 }));
 
 import { useThemeStore } from "../../store/theme";
@@ -69,16 +74,18 @@ describe("NotePrintView", () => {
     const md = "```mermaid\ngraph TD; A-->B\n```\n\n```mermaid\nsequenceDiagram\n A->>B: hi\n```";
     render(<NotePrintView note={makeNote(md)} onReady={onReady} />);
 
-    await waitFor(() => expect(renderMermaid).toHaveBeenCalledTimes(2));
+    // Diagrams render one at a time (mermaid.initialize is global).
+    await waitFor(() => expect(renderMermaid).toHaveBeenCalledTimes(1));
     await act(async () => first.resolve("<svg data-testid='one'></svg>"));
+    await waitFor(() => expect(renderMermaid).toHaveBeenCalledTimes(2));
     expect(onReady).not.toHaveBeenCalled();
 
     await act(async () => second.resolve("<svg data-testid='two'></svg>"));
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
     expect(printRoot()?.querySelectorAll("svg")).toHaveLength(2);
-    const pres = [...(printRoot()?.querySelectorAll(".code-block-node-view pre") ?? [])];
+    const pres = [...(printRoot()?.querySelectorAll(".vt-md-code-block pre") ?? [])];
     expect(pres).toHaveLength(2);
-    for (const pre of pres) expect(pre).toHaveClass("code-block-source-collapsed");
+    for (const pre of pres) expect(pre).toHaveClass("vt-md-code-collapsed");
   });
 
   it("still reports ready when a diagram fails, printing its error", async () => {
@@ -96,9 +103,10 @@ describe("NotePrintView", () => {
     render(<NotePrintView note={makeNote("```mermaid\ngraph TD; A-->B\n```")} onReady={onReady} />);
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     expect(printRoot()?.dataset.theme).toBe("light");
-    expect(renderMermaid).toHaveBeenCalledWith(
-      "graph TD; A-->B",
-      expect.objectContaining({ id: "light" }),
+    expect(renderMermaid).toHaveBeenCalledWith("graph TD; A-->B");
+    // Mermaid is (re)initialised only on a theme change: whatever ran last was light.
+    expect(initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ themeVariables: expect.objectContaining({ darkMode: false }) }),
     );
   });
 

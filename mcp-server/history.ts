@@ -1,6 +1,7 @@
 /**
  * Note history for the MCP server — mirrors the conventions in
- * src-tauri/src/vault.rs (snapshot_note_impl): snapshots live at
+ * src-tauri/src/vault.rs (write_snapshot, shared by snapshot_note and
+ * snapshot_note_content): snapshots live at
  * <vault>/.helm-history/<note-id>/<epoch-ms>.md, coalesced and pruned.
  * KEEP IN SYNC with the Rust implementation so both writers share one history.
  */

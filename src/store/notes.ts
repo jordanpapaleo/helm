@@ -218,7 +218,7 @@ async function writeRewrittenNotes(
   return written;
 }
 
-function sameFrontmatter(left: NoteFrontmatter, right: NoteFrontmatter): boolean {
+export function sameFrontmatter(left: NoteFrontmatter, right: NoteFrontmatter): boolean {
   const keys = new Set<keyof NoteFrontmatter>([
     ...(Object.keys(left) as (keyof NoteFrontmatter)[]),
     ...(Object.keys(right) as (keyof NoteFrontmatter)[]),
@@ -241,6 +241,11 @@ function sameNoteSnapshot(current: Note, incoming: Note): boolean {
     current.vaultId === incoming.vaultId &&
     sameFrontmatter(current.frontmatter, incoming.frontmatter)
   );
+}
+
+/** Every loaded note file: the keepers in `notes` plus duplicate copies. */
+export function allLoadedNotes(): Note[] {
+  return allNotes(useNoteStore.getState());
 }
 
 /**

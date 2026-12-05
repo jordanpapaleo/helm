@@ -1,6 +1,6 @@
 cask "helm" do
-  version "1.12.2"
-  sha256 "428b328f3f6a76a26bfc9de69b78b6b90f1082fb5b13bec1c319889043808f2f"
+  version "2.0.0"
+  sha256 "c629ae2f89112e8693240a144bcd6c860952905bbfe90527430205fea768f634"
 
   url "https://github.com/jordanpapaleo/helm/releases/download/v#{version}/Helm_aarch64.dmg"
   name "Helm"

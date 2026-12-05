@@ -1,3 +1,23 @@
+## v2.0.0 — 2026-12-05
+
+- chore(release): accept an exact version (./release.sh X.Y.Z)
+- chore(brand): new app icon and favicon
+- fix(editor): safer links, flush saves on note switch and close, one serializer
+- feat(editor): shared MarkdownEditor; note history covers external edits
+- feat(layout): main panel shows no window controls
+- feat(nav): shared back/forward history; content fills its container
+- feat(layout): default left layout, Archive/Trash in the footer, shared Typography
+- feat(layout): left panel is a Voltron Dock of sidebar tools
+- feat(chat): Voltron Chat in the right panel; remove assistants and Writer
+- feat(terminal): Terminal tool in the right panel
+- feat(layout): right panel Dock with Note and tool tabs
+- refactor(settings): build Settings from Voltron's SettingsDialog
+- feat(panes): show the main area as a Voltron pane
+- feat(nav): show the Helm name at the top of the left nav
+- feat(layout): adopt Voltron UI frame; note list moves into the main area
+- chore: sync Cargo.lock to 1.12.2
+- feat(release): allow skipping updater signing
+
 ## v1.12.2 — 2026-11-19
 
 - fix(release): notarize and staple the DMG

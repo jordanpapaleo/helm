@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./release.sh [patch|minor|major]
+# Usage: ./release.sh [patch|minor|major|X.Y.Z]
 # Bumps version, generates changelog, commits, tags, builds a signed .dmg,
 # and publishes the updater manifest for that version. Older releases stay.
 
@@ -7,8 +7,8 @@ set -e
 
 BUMP=${1:-patch}
 
-if [[ ! "$BUMP" =~ ^(patch|minor|major)$ ]]; then
-  echo "Usage: $0 [patch|minor|major]"
+if [[ ! "$BUMP" =~ ^(patch|minor|major|[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+  echo "Usage: $0 [patch|minor|major|X.Y.Z]"
   exit 1
 fi
 

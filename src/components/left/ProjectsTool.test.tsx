@@ -290,6 +290,21 @@ describe("ProjectsTool — projects", () => {
     });
   }
 
+  it("copies a project folder's path from its menu", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    showKitchenProject();
+    render(<SidebarTools />);
+
+    fireEvent.contextMenu(within(screen.getByTestId("projects-nav")).getByText("kitchen"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy path" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("/vault/kitchen"));
+  });
+
   it("renames a project from the Projects menu and keeps it out of Folders", async () => {
     showKitchenProject();
     render(<SidebarTools />);

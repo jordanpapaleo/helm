@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useNoteStore } from "../../store/notes";
+import { useToastStore } from "../../store/toast";
 import { makeNote, resetStores, SidebarTools, VAULT } from "./test-fixtures";
 
 // Tauri file I/O is mocked; these tests exercise the sidebar UI + store wiring,
@@ -312,5 +313,44 @@ describe("AllNotesTool — no Archive or Trash rows", () => {
     expect(screen.getByRole("button", { name: /^All Notes/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Trash" })).not.toBeInTheDocument();
+  });
+});
+
+describe("AllNotesTool — Copy path", () => {
+  function installClipboard(writeText: ReturnType<typeof vi.fn>) {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetStores();
+    useToastStore.setState({ toasts: [] });
+  });
+
+  it("copies a folder's absolute path from its menu", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    installClipboard(writeText);
+    render(<SidebarTools />);
+
+    fireEvent.contextMenu(screen.getByText("parent"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy path" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("/vault/parent"));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("reports a clipboard failure", async () => {
+    installClipboard(vi.fn().mockRejectedValue(new Error("denied")));
+    render(<SidebarTools />);
+
+    fireEvent.contextMenu(screen.getByText("parent"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy path" }));
+
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts[0]?.message).toContain("Failed to copy folder path"),
+    );
   });
 });

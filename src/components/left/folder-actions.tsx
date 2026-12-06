@@ -207,6 +207,17 @@ export function dropNoteOnFolder(noteId: string, folderPath: string) {
   void moveNoteToFolder(note, folderPath);
 }
 
+/** Puts a folder's absolute path on the clipboard. */
+export function copyFolderPath(folderPath: string) {
+  void (async () => {
+    try {
+      await navigator.clipboard.writeText(folderPath);
+    } catch (error) {
+      reportError("Failed to copy folder path", error);
+    }
+  })();
+}
+
 /** A note dropped on a tag gets that tag. */
 export function dropNoteOnTag(noteId: string, tagPath: string) {
   const note = useNoteStore.getState().notes.find((item) => item.id === noteId);
@@ -215,8 +226,8 @@ export function dropNoteOnTag(noteId: string, tagPath: string) {
 }
 
 /**
- * The folder right-click menu (New Note Here, New Subfolder, Rename, Convert
- * to Project, Delete). Returns the handler to open it and the menu to render.
+ * The folder right-click menu (New Note Here, New Subfolder, Rename, Copy
+ * path, Convert to Project, Delete). Returns the handler to open it and the menu to render.
  */
 export function useFolderMenu() {
   const [menu, setMenu] = useState<{ x: number; y: number; folderPath: string } | null>(null);
@@ -260,6 +271,11 @@ export function useFolderMenu() {
         kind: "action",
         label: "Rename",
         onClick: () => setRenamingFolderPath(folderPath),
+      },
+      {
+        kind: "action",
+        label: "Copy path",
+        onClick: () => copyFolderPath(folderPath),
       },
       ...(canPromote(folderPath)
         ? [
